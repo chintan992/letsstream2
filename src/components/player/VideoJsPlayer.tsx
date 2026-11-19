@@ -319,12 +319,22 @@ const VideoJsPlayer = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!playerRef.current || !playerReady) return;
-      // Don't capture keys if user is typing in an input
+      // Don't capture keys while the user is typing, and don't steal Space or
+      // the arrow keys from a focused button/link/menu item: preventDefault
+      // here made those controls unusable and stopped arrow-key page scroll.
+      const target = e.target as HTMLElement | null;
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      )
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable ||
+        target?.closest?.(
+          'button, a, [role="button"], [role="link"], [role="menuitem"], [contenteditable="true"]'
+        )
+      ) {
         return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const player = playerRef.current;
       switch (e.key) {

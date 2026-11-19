@@ -17,26 +17,31 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | ID   | Area       | Sev      | Status   | Finding |
 | ---- | ---------- | -------- | -------- | ------- |
 | E1   | security   | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo |
-| E2   | deps       | low      | open     | 12 moderate advisories, all dev tooling (eslint/minimatch/workbox glob) |
+| E2   | deps       | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides |
 | E3   | ci         | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden |
 | E4   | pwa        | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests |
 | E5   | pwa        | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd |
 | E6   | pwa        | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed |
 | E7   | pwa        | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route |
-| E8   | security   | high     | fixed    | No security headers (CSP/HSTS/nosniff/referrer/COOP) on either host |
+| E8   | security   | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host |
 | E9   | correctness| high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid |
 | E10  | correctness| med      | fixed    | `VideoSource` getters advertised async results the player cannot await |
 | E11  | correctness| low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous |
 | E12  | dead code  | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency |
 | E13  | correctness| low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`) |
-| E14  | robustness | med      | open     | `watch-history-context` effect has stale-closure deps (lint warning) |
+| E14  | robustness | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable |
 | E15  | perf       | low      | accepted | ~47 `console.log` calls ship to production |
-| E16  | data       | med      | open     | Firestore list reads are unbounded (no `limit`) in 6 call sites |
+| E16  | data       | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id` |
 | E17  | correctness| low      | open     | `src/utils/supabase.ts` is a localStorage helper, not Supabase |
-| E18  | security   | low      | open     | `redirectTo` from router state is not validated before `navigate()` |
-| E19  | a11y       | ?        | open     | Landmark/heading/label sweep (see `UI_AUDIT_LEDGER` for page-level pass) |
-| E20  | seo        | ?        | open     | OG image is a square app icon, not a 1200×630 card |
-| E21  | robustness | ?        | open     | 23 empty `catch {}` blocks — confirm none swallow actionable failures |
+| E18  | security   | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths |
+| E19  | a11y       | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player |
+| E20  | seo        | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card |
+| E21  | robustness | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort) |
+| E22  | seo        | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav |
+| E23  | a11y       | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip) |
+| E24  | a11y       | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls |
+| E25  | security   | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design |
+| E26  | perf       | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken |
 
 ---
 
@@ -118,6 +123,72 @@ Rotating the Gemini key is sufficient to neutralise the leak; purging history on
 `src/utils/security.ts` imported `developer-tools-detector` and exported `initSecurity()` that returned a
 no-op ("Disabled for testing"). `main.tsx` called it. Module deleted, call removed, dependency uninstalled.
 
+## Pass 5 — Rendered audit with a real browser
+
+The in-app preview bridge timed out twice, so this used Playwright driving system Chrome against
+`scripts/serve-dist.cjs` (which serves the per-route prerendered HTML, unlike `vite preview`'s SPA
+fallback). Scripts were throwaway and deleted; findings are reproducible from the commands below.
+
+### E22 — duplicated and stale SEO tags (high)
+
+`inject-seo.cjs` writes per-route `<title>`, canonical, description, OG and Twitter tags into the
+prerendered HTML. React Helmet then renders its own copies on hydration. Result, measured on
+`/movie`:
+
+- `link[rel=canonical]` → 2 elements, `meta[name=description]` → 2, `title` → 2.
+- After an in-app navigation `/` → `/movie`, the **first** canonical was still
+  `https://letsstream.chintan992.dev/` while the URL was `/movie`, because the prerendered tag is never
+  updated by the SPA.
+
+Fix: every tag `inject-seo.cjs` writes now carries `data-static-seo`; `App` removes those nodes once
+Helmet has rendered, leaving Helmet as the single owner of the head. Verified: exactly one canonical,
+and it follows client-side navigation (`/movie` → `…/movie`), while the static HTML still carries the
+correct tag for crawlers that do not execute JS.
+
+### E23 — interactive elements nested inside anchors (med)
+
+`MediaCard` wrapped the whole card in `<Link>`, including the overlay "Play" button: 380 `a button`
+matches on `/`, 20 on `/movie`. Nested interactives are invalid HTML and confuse screen readers.
+
+Fix: stretched-link pattern. The link now wraps only the title and stretches over the card with
+`after:absolute after:inset-0`; the overlay is `pointer-events-none` with the Play button
+`pointer-events-auto relative z-20`, and the favourite/watchlist controls stay siblings above it.
+Verified with Playwright: nested interactives → 0; poster click → `/movie/1368337`; Play click →
+`/watch/movie/1368337`; favourite click stays on `/movie` and shows the auth toast; screenshot shows
+no visual change.
+
+### E19 — accessibility labels and landmarks (med)
+
+- Navbar, `/search`, `/sports` filter and the episode sidebar inputs relied on `placeholder` alone.
+  All four now have `aria-label`s.
+- The sports match favourite button was icon-only; it now has an accessible name and `aria-pressed`.
+- `/watch/movie/:id` had no `<main>`; the player container is now the main landmark.
+- Re-measured every route: 0 unnamed visible buttons, 0 unlabeled inputs, `<main>` present everywhere.
+
+### E24 — keyboard shortcuts hijacked focused controls (med)
+
+`VideoJsPlayer` bound Space and the arrow keys on `window` and called `preventDefault` whenever the
+player existed. With a button focused, Space activated playback instead of the button, and arrow keys
+could not scroll the page. The handler now ignores events from buttons, links, menu items, selects and
+contenteditable regions, and ignores modifier-key combos.
+
+## Pass 6 — Dependencies (E2)
+
+`npm audit` reported 12 moderate advisories, all in dev tooling: the `minimatch` DoS reached through
+`eslint`/`typescript-eslint` and through `glob` in `workbox-build`.
+
+- Bumped `eslint` 10.14 → 10.15 and `typescript-eslint` 8.72 → 8.73 (the patched releases).
+- Added `overrides` for `glob: ^14.0.6` and `minimatch: ^11.0.9`, which are the fixed versions and are
+  only used by build-time tooling (verified with `npm ls`: nothing else depends on them).
+- `npm audit` → **0 vulnerabilities**. `eslint`, `vitest` and `npm run build` all still pass, so the
+  overrides did not break the toolchain.
+
+## Pass 7 — Bundle secrets (E25)
+
+Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
+rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.
+The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
+
 ---
 
 ## Verification log
@@ -133,3 +204,10 @@ no-op ("Disabled for testing"). `main.tsx` called it. Module deleted, call remov
 | PWA assets                | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}`  | all present |
 | Mojibake                  | `grep -rn "â€\|Â·\|â†" src/`                                 | 0 (was 1) |
 | Dead dependency           | `grep developer-tools package.json`                          | none |
+| SEO uniqueness            | Playwright: count canonical/description/title per route      | 1 each (was 2) |
+| SEO after SPA nav         | click Home → Movies, read canonical                          | `…/movie` (was `…/`) |
+| Nested interactives       | Playwright: `a button, a a, button button`                   | /movie 0 (was 20), / 0 (was 380) |
+| Card interactions         | poster / Play / favourite clicks                             | details / player / stays put |
+| Labels & landmarks        | Playwright sweep of 6 routes                                 | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere |
+| Dependencies              | `npm audit`                                                  | 0 vulnerabilities (was 12 moderate) |
+| Bundle secrets            | grep `dist/` for Gemini key + SIMKL secret                   | neither present |

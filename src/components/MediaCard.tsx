@@ -198,76 +198,79 @@ const MediaCard = React.memo(
           className
         )}
       >
-        <Link
-          to={detailPath}
-          className="block h-full w-full rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-          onClick={handleClick}
-          aria-label={`View details for ${media.title || media.name}`}
-        >
-          <div className="relative aspect-[2/3] overflow-hidden rounded-md shadow-md">
-            {imgLoading && (
-              <div
-                className="absolute inset-0 z-10 animate-pulse bg-gray-800"
-                aria-hidden="true"
-              />
-            )}
-            <img
-              src={
-                imageError
-                  ? "/placeholder.svg"
-                  : media.custom_poster_url ||
-                    getImageUrl(media.poster_path, posterSizes.medium) ||
-                    "/placeholder.svg"
-              }
-              alt={media.title || media.name || "Media Poster"}
-              className={cn(
-                "h-full w-full object-cover transition-transform duration-500 group-hover/card:scale-110",
-                imgLoading ? "opacity-0" : "opacity-100"
-              )}
-              loading="lazy"
-              onError={handleImageError}
-              onLoad={handleImageLoad}
+        <div className="relative aspect-[2/3] overflow-hidden rounded-md shadow-md">
+          {imgLoading && (
+            <div
+              className="absolute inset-0 z-10 animate-pulse bg-gray-800"
+              aria-hidden="true"
             />
+          )}
+          <img
+            src={
+              imageError
+                ? "/placeholder.svg"
+                : media.custom_poster_url ||
+                  getImageUrl(media.poster_path, posterSizes.medium) ||
+                  "/placeholder.svg"
+            }
+            alt={media.title || media.name || "Media Poster"}
+            className={cn(
+              "h-full w-full object-cover transition-transform duration-500 group-hover/card:scale-110",
+              imgLoading ? "opacity-0" : "opacity-100"
+            )}
+            loading="lazy"
+            onError={handleImageError}
+            onLoad={handleImageLoad}
+          />
 
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 transition-opacity duration-300 group-focus-within/card:opacity-100 group-hover/card:opacity-100" />
-            <div className="absolute bottom-0 left-0 right-0 translate-y-full bg-gradient-to-t from-black/90 to-transparent p-3 transition-transform duration-300 group-focus-within/card:translate-y-0 group-hover/card:translate-y-0">
-              <p className="line-clamp-3 text-xs text-white/80">
-                {media.overview}
-              </p>
-              <div className="mt-2 flex justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePlayClick}
-                  className="glass flex items-center gap-1 rounded px-3 py-1 text-xs text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                  aria-label={`Play ${media.title || media.name}`}
-                >
-                  <Play size={12} /> Play
-                </button>
-                <span className="glass flex items-center gap-1 rounded px-3 py-1 text-xs text-white/70">
-                  <Info size={12} /> Details
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 px-1 transition-all duration-300 group-hover/card:translate-y-0">
-            <h3 className="line-clamp-1 font-medium text-white">
-              {media.title || media.name}
-            </h3>
-            <div className="mt-1 flex items-center justify-between text-sm text-white/70">
-              <span className="line-clamp-1">
-                {media.media_type === "movie"
-                  ? media.release_date?.substring(0, 4)
-                  : media.first_air_date?.substring(0, 4)}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 transition-opacity duration-300 group-focus-within/card:opacity-100 group-hover/card:opacity-100" />
+          <div className="pointer-events-none absolute bottom-0 left-0 right-0 translate-y-full bg-gradient-to-t from-black/90 to-transparent p-3 transition-transform duration-300 group-focus-within/card:translate-y-0 group-hover/card:translate-y-0">
+            <p className="line-clamp-3 text-xs text-white/80">
+              {media.overview}
+            </p>
+            <div className="mt-2 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={handlePlayClick}
+                className="glass pointer-events-auto relative z-20 flex items-center gap-1 rounded px-3 py-1 text-xs text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label={`Play ${media.title || media.name}`}
+              >
+                <Play size={12} /> Play
+              </button>
+              <span className="glass flex items-center gap-1 rounded px-3 py-1 text-xs text-white/70">
+                <Info size={12} /> Details
               </span>
-              {media.vote_average > 0 && (
-                <div className="flex items-center text-amber-400">
-                  <Star className="mr-1 h-4 w-4 fill-amber-400 group-hover/card:animate-pulse" />
-                  {media.vote_average.toFixed(1)}
-                </div>
-              )}
             </div>
           </div>
-        </Link>
+        </div>
+        <div className="mt-2 px-1 transition-all duration-300 group-hover/card:translate-y-0">
+          <h3 className="line-clamp-1 font-medium text-white">
+            {/* The link stretches over the whole card with an ::after box, so
+                  the card stays one click target without nesting the Play and
+                  favourite controls inside an <a>. */}
+            <Link
+              to={detailPath}
+              onClick={handleClick}
+              aria-label={`View details for ${media.title || media.name}`}
+              className="rounded-sm outline-none after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              {media.title || media.name}
+            </Link>
+          </h3>
+          <div className="mt-1 flex items-center justify-between text-sm text-white/70">
+            <span className="line-clamp-1">
+              {media.media_type === "movie"
+                ? media.release_date?.substring(0, 4)
+                : media.first_air_date?.substring(0, 4)}
+            </span>
+            {media.vote_average > 0 && (
+              <div className="flex items-center text-amber-400">
+                <Star className="mr-1 h-4 w-4 fill-amber-400 group-hover/card:animate-pulse" />
+                {media.vote_average.toFixed(1)}
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Action buttons sit on top of the artwork, so they stay out of the way
             until the card is hovered or focused. Pointer-less devices have no
