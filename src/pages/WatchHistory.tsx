@@ -16,8 +16,9 @@ import { useAuth } from "@/hooks";
 import { useUserPreferences } from "@/hooks/user-preferences";
 import {
   SimklService,
-  SimklListItem,
   getLastWatchedEpisode,
+  toRecordId,
+  type SimklListItem,
 } from "@/lib/simkl";
 import { performBidirectionalSync } from "@/lib/simkl-sync";
 import { WatchHistoryHeader, HistoryEmptyState } from "@/components/history";
@@ -84,13 +85,9 @@ const WatchHistory = () => {
 
       const allItems = [...data.movies, ...data.shows, ...data.anime].sort(
         (a, b) => {
-          const dateA = new Date(
-            a.last_watched_at || a.last_watched || 0
-          ).getTime();
-          const dateB = new Date(
-            b.last_watched_at || b.last_watched || 0
-          ).getTime();
-          return dateB - dateA;
+          const dateA = new Date(a.last_watched_at || 0).getTime();
+          const dateB = new Date(b.last_watched_at || 0).getTime();
+          return (dateB || 0) - (dateA || 0);
         }
       );
       setSimklHistory(allItems);
@@ -117,7 +114,8 @@ const WatchHistory = () => {
     try {
       const result = await performBidirectionalSync(
         user.uid,
-        userPreferences.simklToken
+        userPreferences.simklToken,
+        { force: true }
       );
 
       await fetchSimklHistory();
@@ -336,43 +334,51 @@ const WatchHistory = () => {
     docId: item.id,
   }));
 
-  // Convert Simkl items to Media format
-  const simklMedia = simklHistory.map(item => {
-    const media = item.movie || item.show || item.anime;
-    const isMovie = !!item.movie;
+  // Convert Simkl items to Media format. Rows without a TMDB id cannot be
+  // opened by this app, so they are dropped instead of linking to a wrong id.
+  const simklMedia = simklHistory
+    .map(item => {
+      const media = item.movie || item.show || item.anime;
+      const isMovie = !!item.movie;
+      const tmdbId = toRecordId(media?.ids?.tmdb);
+      if (!tmdbId) return null;
 
-    const simklPosterUrl = media?.poster
-      ? `https://wsrv.nl/?url=https://simkl.in/posters/${media.poster}_m.webp`
-      : null;
+      const simklPosterUrl = media?.poster
+        ? `https://wsrv.nl/?url=https://simkl.in/posters/${media.poster}_m.webp&q=90`
+        : null;
 
-    const lastEpisode = !isMovie ? getLastWatchedEpisode(item) : null;
-    const yearStr = media?.year ? `${media.year}-01-01` : undefined;
+      const lastEpisode = !isMovie ? getLastWatchedEpisode(item) : null;
+      const yearStr = media?.year ? `${media.year}-01-01` : undefined;
 
-    return {
-      id: media?.ids?.tmdb || media?.ids?.simkl || 0,
-      media_id: media?.ids?.tmdb || media?.ids?.simkl || 0,
-      title: media?.title || "Unknown",
-      name: media?.title || "Unknown",
-      poster_path: null,
-      custom_poster_url: simklPosterUrl,
-      backdrop_path: null,
-      overview: "",
-      vote_average: item.user_rating || 0,
-      media_type: isMovie ? ("movie" as const) : ("tv" as const),
-      genre_ids: [],
-      release_date: isMovie ? yearStr : undefined,
-      first_air_date: !isMovie ? yearStr : undefined,
-      created_at: item.last_watched_at,
-      last_watched_at: item.last_watched_at,
-      status: item.status,
-      season: lastEpisode?.season,
-      episode: lastEpisode?.episode,
-      watched_episodes_count: item.watched_episodes_count,
-      total_episodes_count: item.total_episodes_count,
-      simkl_id: media?.ids?.simkl,
-      imdb_id: media?.ids?.imdb,
-    };
-  });
+      return {
+        id: tmdbId,
+        media_id: tmdbId,
+        title: media?.title || "Unknown",
+        name: media?.title || "Unknown",
+        poster_path: null,
+        custom_poster_url: simklPosterUrl,
+        backdrop_path: null,
+        overview: "",
+        vote_average: item.user_rating || 0,
+        media_type: isMovie ? ("movie" as const) : ("tv" as const),
+        genre_ids: [],
+        release_date: isMovie ? yearStr : undefined,
+        first_air_date: !isMovie ? yearStr : undefined,
+        created_at: item.last_watched_at ?? undefined,
+        last_watched_at: item.last_watched_at ?? undefined,
+        status: item.status ?? undefined,
+        season: lastEpisode?.season,
+        episode: lastEpisode?.episode,
+        watched_episodes_count: item.watched_episodes_count ?? undefined,
+        total_episodes_count: item.total_episodes_count ?? undefined,
+        simkl_id: toRecordId(media?.ids?.simkl),
+        imdb_id: media?.ids?.imdb ?? undefined,
+      };
+    })
+    .filter(
+      (item): item is NonNullable<typeof item> & { media_id: number } =>
+        item !== null
+    );
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as "history" | "favorites" | "watchlist" | "simkl");

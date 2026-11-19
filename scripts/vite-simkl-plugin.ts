@@ -1,6 +1,8 @@
 import type { IncomingMessage } from "node:http";
 import type { Plugin } from "vite";
-import simklWorker, { type Env as SimklEnv } from "../functions/simkl-token";
+import simklWorker, {
+  type Env as SimklEnv,
+} from "../functions/_lib/simkl-token";
 
 async function readBody(request: IncomingMessage): Promise<Uint8Array> {
   const chunks: Buffer[] = [];

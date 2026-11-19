@@ -1,4 +1,4 @@
-import simklWorker, { type Env } from "../../simkl-token";
+import simklWorker, { type Env } from "../../_lib/simkl-token";
 
 export function onRequest({
   request,

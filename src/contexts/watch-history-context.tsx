@@ -37,8 +37,18 @@ import {
   updateEpisodeInHistory,
   findEpisodeInHistory,
 } from "@/utils/watch-history-utils";
-import { SimklService } from "@/lib/simkl";
-import { performBidirectionalSync, updateSyncState } from "@/lib/simkl-sync";
+import {
+  scrobbleStart,
+  scrobbleStop,
+  SIMKL_WATCHED_PROGRESS,
+  type SimklPlaybackTarget,
+} from "@/lib/simkl";
+import { performBidirectionalSync } from "@/lib/simkl-sync";
+import {
+  dedupeWatchHistory,
+  markHistoryDedupeComplete,
+  shouldRunHistoryDedupe,
+} from "@/lib/watch-history-dedupe";
 import { RateLimiter } from "@/utils/rate-limiter";
 
 const LOCAL_STORAGE_HISTORY_KEY = "fdf_watch_history";
@@ -229,6 +239,13 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [initialFetchDone, setInitialFetchDone] = useState(false);
   const simklSyncKeyRef = useRef<string | null>(null);
+  const simklPlaybackRef = useRef<{
+    key: string;
+    token: string;
+    target: SimklPlaybackTarget;
+    progress: number;
+    stopped: boolean;
+  } | null>(null);
   const historyRequestIdRef = useRef(0);
   const historySortOrderRef = useRef<"newest" | "oldest">("newest");
   const { toast } = useToast();
@@ -492,6 +509,13 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
     [user, lastVisible, loadLocalWatchHistory, toast]
   );
 
+  // Latest-value ref so background migrations can refresh the list without
+  // re-running their effects every time this callback identity changes.
+  const fetchWatchHistoryRef = useRef(fetchWatchHistory);
+  useEffect(() => {
+    fetchWatchHistoryRef.current = fetchWatchHistory;
+  }, [fetchWatchHistory]);
+
   useEffect(() => {
     const fetchAllData = async () => {
       if (!initialFetchDone || user) {
@@ -510,72 +534,79 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
     fetchAllData();
   }, [user?.uid]);
 
-  // Automatic Simkl bidirectional sync after initial fetch
+  // Closes an in-flight SIMKL playback session when the provider unmounts, so
+  // partially watched titles are saved as resumable playbacks instead of
+  // staying stuck in "Watching now".
+  const flushSimklPlayback = useCallback(async () => {
+    const session = simklPlaybackRef.current;
+    simklPlaybackRef.current = null;
+    if (!session || session.stopped) return;
+
+    try {
+      await scrobbleStop(session.token, session.target, session.progress);
+    } catch (error) {
+      console.warn("SIMKL playback stop failed", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      void flushSimklPlayback();
+    };
+  }, [flushSimklPlayback]);
+
+  // Automatic Simkl sync after the initial fetch. The cooldown and the
+  // /sync/activities gate live in performBidirectionalSync; this effect only
+  // decides when to ask. It never polls.
   useEffect(() => {
     const performSimklSync = async () => {
-      // Only sync if: user is logged in, Simkl is enabled, initial fetch is done, not currently loading
       if (
         !user ||
         !userPreferences?.isSimklEnabled ||
         !userPreferences?.simklToken
       ) {
         simklSyncKeyRef.current = null;
-      }
-      if (
-        !user ||
-        !userPreferences?.isSimklEnabled ||
-        !userPreferences?.simklToken ||
-        !initialFetchDone ||
-        isLoading
-      ) {
         return;
       }
+
+      if (!initialFetchDone || isLoading) return;
 
       const syncKey = `${user.uid}:${userPreferences.simklToken}`;
       if (simklSyncKeyRef.current === syncKey) return;
       simklSyncKeyRef.current = syncKey;
 
       try {
-        console.log("Starting automatic Simkl sync...");
-        await updateSyncState(user.uid, { isSyncing: true });
-
         const result = await performBidirectionalSync(
           user.uid,
           userPreferences.simklToken
         );
 
-        console.log("Simkl sync completed:", result);
+        if (result.skipped) return;
 
-        await updateSyncState(user.uid, {
-          isSyncing: false,
-          lastSyncAt: new Date().toISOString(),
-          lastResult: result,
-        });
-
-        // If items were imported, refresh the watch history
         if (result.imported > 0 || result.merged > 0) {
           await fetchWatchHistory(true);
           toast({
-            title: "Simkl Sync Complete",
-            description: `Imported ${result.imported} items, merged ${result.merged} items.`,
+            title: "Simkl sync complete",
+            description: `Imported ${result.imported} item(s), merged ${result.merged} item(s).`,
           });
         }
 
         if (result.errors.length > 0) {
-          console.warn("Simkl sync errors:", result.errors);
+          console.warn("Simkl sync warnings:", result.errors);
         }
       } catch (error) {
         console.error("Simkl sync error:", error);
-        await updateSyncState(user.uid, { isSyncing: false });
       }
     };
 
-    performSimklSync();
+    void performSimklSync();
   }, [
-    user?.uid,
+    user,
     userPreferences?.isSimklEnabled,
     userPreferences?.simklToken,
     initialFetchDone,
+    isLoading,
+    fetchWatchHistory,
     toast,
   ]);
 
@@ -616,8 +647,47 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
 
         // New migration: Consolidate TV show episodes
         await consolidateTVShowEpisodes();
+
+        // Remove rows duplicated by the old SIMKL importer ("1771" vs 1771).
+        await removeDuplicateRows();
       } catch (error) {
         console.error("Error migrating watch history:", error);
+      }
+    };
+
+    /**
+     * Merges and deletes rows that point at the same title. Runs at most once
+     * per user per device; the merge is written before the extras are removed.
+     */
+    const removeDuplicateRows = async () => {
+      if (!user) return;
+      if (!shouldRunHistoryDedupe(user.uid)) return;
+
+      const canExecute = await readRateLimiter.canExecute();
+      if (!canExecute) {
+        console.log("Read rate limit exceeded. Skipping duplicate cleanup.");
+        return;
+      }
+
+      try {
+        const result = await dedupeWatchHistory(user.uid);
+        markHistoryDedupeComplete(user.uid);
+
+        if (result.merged > 0) {
+          await fetchWatchHistoryRef.current(true, historySortOrderRef.current);
+        }
+
+        if (result.deleted > 0) {
+          console.info(
+            `Merged ${result.merged} watch-history row(s) and removed ${result.deleted} duplicate(s).`
+          );
+          toast({
+            title: "Watch history cleaned up",
+            description: `${result.deleted} duplicate entr${result.deleted === 1 ? "y" : "ies"} merged.`,
+          });
+        }
+      } catch (error) {
+        console.error("Error removing duplicate watch history:", error);
       }
     };
 
@@ -764,7 +834,7 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
     if (user && initialFetchDone) {
       migrateWatchHistory();
     }
-  }, [user, initialFetchDone]);
+  }, [user, initialFetchDone, toast]);
   const addToWatchHistory = async (
     media: Media,
     position: number,
@@ -845,25 +915,48 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
     saveLocalWatchHistory(updatedHistory);
     lastUpdateTimestamps.set(mediaKey, now);
 
-    // Simkl Sync
+    // Simkl playback reporting (/scrobble/*). Check-in is deliberately not
+    // used: it marks the title watched on a runtime timer even when playback
+    // stopped early. `stop` at >= 80 % is the signal that marks it watched.
     if (userPreferences.isSimklEnabled && userPreferences.simklToken) {
+      const token = userPreferences.simklToken;
+      const target: SimklPlaybackTarget = {
+        mediaType: mediaType === "movie" ? "movie" : "tv",
+        title,
+        year: media.release_date
+          ? new Date(media.release_date).getFullYear()
+          : undefined,
+        ids: { tmdb: Number(mediaId) || undefined },
+        ...(typeof season === "number" ? { season } : {}),
+        ...(typeof episode === "number" ? { episode } : {}),
+      };
+      const progress = duration > 0 ? (position / duration) * 100 : 0;
+      const playbackKey = `${mediaType}:${mediaId}:${season ?? ""}:${episode ?? ""}`;
+      const session = simklPlaybackRef.current;
+
       try {
-        await SimklService.checkin(userPreferences.simklToken, {
-          title,
-          year: media.release_date
-            ? new Date(media.release_date).getFullYear()
-            : undefined, // Approximation if release_date exists
-          ids: {
-            tmdb: mediaId,
-            // external_ids would be better but we might not have them here.
-            // Simkl can match by title/year/tmdb id.
-          },
-          ...(typeof season === "number" && typeof episode === "number"
-            ? { season, episode }
-            : {}),
-        });
+        if (!session || session.key !== playbackKey) {
+          const started = await scrobbleStart(token, target, progress);
+          if (started) {
+            simklPlaybackRef.current = {
+              key: playbackKey,
+              token,
+              target,
+              progress,
+              stopped: false,
+            };
+          }
+        } else {
+          session.progress = progress;
+          session.token = token;
+
+          if (!session.stopped && progress >= SIMKL_WATCHED_PROGRESS) {
+            const stopped = await scrobbleStop(token, target, progress);
+            if (stopped) session.stopped = true;
+          }
+        }
       } catch (error) {
-        console.error("Failed to sync to Simkl", error);
+        console.warn("SIMKL playback reporting failed", error);
       }
     }
 

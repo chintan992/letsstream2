@@ -223,11 +223,21 @@ export default {
       }
     }
 
-    // Health check
-    if (url.pathname === "/api/health") {
-      return new Response(JSON.stringify({ status: "ok" }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    // Health check. `/api/simkl/health` is the path the client can actually
+    // reach through the Pages catch-all route.
+    if (
+      url.pathname === "/api/health" ||
+      url.pathname === "/api/simkl/health"
+    ) {
+      return new Response(
+        JSON.stringify({
+          status: "ok",
+          configured: Boolean(env.SIMKL_CLIENT_ID && env.SIMKL_CLIENT_SECRET),
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
     }
 
     return new Response("Not Found", { status: 404, headers: corsHeaders });
