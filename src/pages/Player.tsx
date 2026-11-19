@@ -99,7 +99,7 @@ const Player = () => {
     seasons: (mediaDetails as TVDetails)?.seasons || [],
   };
 
-  // Keyboard shortcuts: â†/â†’ episode nav, B back, F favorite, W watchlist
+  // Keyboard shortcuts: left/right arrows change episode, B back, F favorite, W watchlist
   useKeyboardShortcuts([
     ...(isTv
       ? [
@@ -173,7 +173,7 @@ const Player = () => {
         <Navbar />
       </m.nav>
 
-      <div className="container mx-auto px-4 pb-4 pt-24 md:px-6 md:pb-6">
+      <main className="container mx-auto px-4 pb-4 pt-24 md:px-6 md:pb-6">
         <Breadcrumb className="mb-4">
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -323,7 +323,7 @@ const Player = () => {
             </div>
           </m.div>
         )}
-      </div>
+      </main>
     </m.div>
   );
 };

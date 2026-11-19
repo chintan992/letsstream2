@@ -51,6 +51,7 @@ export interface MovieDetails {
   release_date: string;
   runtime: number;
   vote_average: number;
+  vote_count?: number;
   tagline?: string;
   status: string;
   budget: number;
@@ -58,6 +59,17 @@ export interface MovieDetails {
   genres: Genre[];
   production_companies: Company[];
   certification?: string;
+}
+
+// A TV show's creator, as returned in `created_by` on /tv/{id}.
+export interface Creator {
+  id: number;
+  credit_id?: string;
+  name: string;
+  gender?: number;
+  profile_path?: string | null;
+  department?: string;
+  job?: string;
 }
 
 // TV Show details type
@@ -70,6 +82,7 @@ export interface TVDetails {
   overview: string;
   first_air_date: string;
   vote_average: number;
+  vote_count?: number;
   tagline?: string;
   status: string;
   number_of_seasons: number;
@@ -79,6 +92,8 @@ export interface TVDetails {
   production_companies: Company[];
   seasons: Season[];
   certification?: string;
+  created_by?: Creator[];
+  origin_country?: string[];
 }
 
 // Season type
@@ -229,14 +244,11 @@ export interface VideoSource {
   name: string;
   isApiSource?: boolean;
   requiresAuth?: boolean;
-  getMovieUrl: (
-    id: number
-  ) => string | Promise<string> | Promise<CustomVideoSourceResult | string>;
-  getTVUrl: (
-    id: number,
-    season: number,
-    episode: number
-  ) => string | Promise<string> | Promise<CustomVideoSourceResult | string>;
+  // Sources are resolved synchronously from a URL pattern. The player derives
+  // the iframe URL during render, so an async getter would be handed to the
+  // iframe as a pending Promise.
+  getMovieUrl: (id: number) => string;
+  getTVUrl: (id: number, season: number, episode: number) => string;
 }
 
 // Image response types

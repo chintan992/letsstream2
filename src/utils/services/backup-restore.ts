@@ -142,10 +142,19 @@ export function validateBackupData(data: unknown): ValidationResult {
   }
 
   // Check for data consistency warnings
+  const watchHistoryItems = Array.isArray(innerData.watchHistory)
+    ? innerData.watchHistory
+    : [];
+  const favoriteItems = Array.isArray(innerData.favorites)
+    ? innerData.favorites
+    : [];
+  const watchlistItems = Array.isArray(innerData.watchlist)
+    ? innerData.watchlist
+    : [];
   if (
-    data.data.watchHistory.length === 0 &&
-    data.data.favorites.length === 0 &&
-    data.data.watchlist.length === 0
+    watchHistoryItems.length === 0 &&
+    favoriteItems.length === 0 &&
+    watchlistItems.length === 0
   ) {
     warnings.push("Backup contains no data");
   }

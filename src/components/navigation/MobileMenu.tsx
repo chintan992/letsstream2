@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { m } from "motion/react";
+import type { Variants } from "motion/react";
 import {
   Home,
   Film,
@@ -41,7 +42,7 @@ const MobileMenu = ({ isOpen, onClose }: MobileMenuProps) => {
     return location.pathname === path;
   };
 
-  const menuVariants = {
+  const menuVariants: Variants = {
     closed: {
       opacity: 0,
       x: "100%",

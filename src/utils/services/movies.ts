@@ -145,6 +145,6 @@ export async function getMovieImages(id: number): Promise<TMDBImagesResponse> {
     return response.data;
   } catch (error) {
     console.error(`Error fetching images for movie ${id}:`, error);
-    return { backdrops: [], posters: [] };
+    return { backdrops: [], posters: [], logos: [] };
   }
 }

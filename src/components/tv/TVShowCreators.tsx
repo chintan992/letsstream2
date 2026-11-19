@@ -4,8 +4,8 @@ import { getImageUrl } from "@/utils/services/tmdb";
 interface Creator {
   id: number;
   name: string;
-  profile_path: string;
-  job: string;
+  profile_path?: string | null;
+  job?: string;
 }
 
 interface TVShowCreatorsProps {

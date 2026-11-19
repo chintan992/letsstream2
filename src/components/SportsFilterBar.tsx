@@ -119,6 +119,7 @@ const SportsFilterBar = ({
                 <input
                   ref={searchInputRef}
                   type="text"
+                  aria-label="Search matches, teams, or leagues"
                   placeholder="Search matches, teams, or leagues..."
                   value={searchQuery}
                   onChange={e => onSearchChange(e.target.value)}
@@ -127,6 +128,7 @@ const SportsFilterBar = ({
                 {searchQuery && (
                   <button
                     onClick={() => onSearchChange("")}
+                    aria-label="Clear search"
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white"
                   >
                     <X className="h-3 w-3" />

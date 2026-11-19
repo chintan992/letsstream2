@@ -9,16 +9,21 @@ import { triggerHapticFeedback } from "./haptic-feedback";
  * @param element The React element to process
  * @returns A new React element with haptic feedback added to all buttons
  */
-function addHapticToButtons(element: React.ReactNode): React.ReactNode {
-  if (!React.isValidElement(element)) {
-    return element;
+type HapticElementProps = {
+  children?: React.ReactNode;
+  onClick?: React.MouseEventHandler;
+} & Record<string, unknown>;
+
+function addHapticToButtons(node: React.ReactNode): React.ReactNode {
+  if (!React.isValidElement(node)) {
+    return node;
   }
 
+  const element = node as React.ReactElement<HapticElementProps>;
+  const props = element.props;
+
   // Process children recursively
-  const children = React.Children.map(
-    element.props.children,
-    addHapticToButtons
-  );
+  const children = React.Children.map(props.children, addHapticToButtons);
 
   // Check if this is a button or Button component
   const isButtonType =
@@ -31,7 +36,7 @@ function addHapticToButtons(element: React.ReactNode): React.ReactNode {
 
   // For button elements, add haptic feedback to onClick handler
   if (isButtonType) {
-    const originalOnClick = element.props.onClick;
+    const originalOnClick = props.onClick;
 
     const enhancedOnClick = (e: React.MouseEvent) => {
       // Trigger haptic feedback
@@ -45,18 +50,18 @@ function addHapticToButtons(element: React.ReactNode): React.ReactNode {
 
     // Create a new element with the enhanced onClick handler
     return React.cloneElement(element, {
-      ...element.props,
+      ...props,
       onClick: enhancedOnClick,
       children,
     });
   }
 
   // For non-button elements, just update children
-  if (children === element.props.children) {
+  if (children === props.children) {
     return element;
   }
 
-  return React.cloneElement(element, { ...element.props, children });
+  return React.cloneElement(element, { ...props, children });
 }
 
 /**

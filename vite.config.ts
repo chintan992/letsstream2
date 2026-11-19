@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import type {} from "./workbox.d.ts";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { existsSync, readFileSync } from "fs";
@@ -39,7 +39,7 @@ const CACHE_VERSION = `v${pkg.version}`;
 // Enable/disable debug logging in service worker
 const ENABLE_SW_LOGS = false;
 
-const routesConfigPlugin = () => ({
+const routesConfigPlugin = (): Plugin => ({
   name: "copy-pages-routes-config",
   generateBundle() {
     this.emitFile({
@@ -120,84 +120,12 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       strategies: "generateSW",
       registerType: "autoUpdate",
-      includeAssets: [
-        "favicon.ico",
-        "apple-icon-180.png",
-        "manifest-icon-192.maskable.png",
-        "manifest-icon-512.maskable.png",
-        "offline.html",
-      ],
-      manifest: {
-        name: "Let's Stream V2.0",
-        short_name: "Let's Stream",
-        description: "Watch movies and TV shows online",
-        theme_color: "#3b82f6",
-        background_color: "#0f0f0f",
-        display: "fullscreen",
-        display_override: ["fullscreen"],
-        scope: "/",
-        start_url: "/",
-        orientation: "any",
-        icons: [
-          {
-            src: "icons/icon-48x48.png",
-            sizes: "48x48",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-72x72.png",
-            sizes: "72x72",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-96x96.png",
-            sizes: "96x96",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-128x128.png",
-            sizes: "128x128",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-144x144.png",
-            sizes: "144x144",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-152x152.png",
-            sizes: "152x152",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-192x192.png",
-            sizes: "192x192",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-256x256.png",
-            sizes: "256x256",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-384x384.png",
-            sizes: "384x384",
-            type: "image/png",
-          },
-          {
-            src: "icons/icon-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-        ],
-        screenshots: [
-          {
-            src: "/screenshots/1.png",
-            sizes: "1280x720",
-            type: "image/png",
-          },
-        ],
-      },
+      includeAssets: ["favicon.ico", "apple-icon-180.png", "offline.html"],
+      // public/manifest.json is the single source of truth: it carries the
+      // shortcuts, launch handler and scope extensions. Letting the plugin
+      // generate a second webmanifest produced two <link rel="manifest">
+      // tags with divergent contents, and the first one always won.
+      manifest: false,
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,json,woff2,ttf}"],
         maximumFileSizeToCacheInBytes: 5000000,
@@ -405,7 +333,6 @@ export default defineConfig(({ mode }) => ({
         enabled: true,
         type: "module",
         navigateFallback: "index.html",
-        disableDevLogs: true,
       },
     }),
     visualizer({

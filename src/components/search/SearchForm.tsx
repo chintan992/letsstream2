@@ -63,6 +63,7 @@ const SearchForm = ({
           <Input
             ref={searchInputRef}
             type="search"
+            aria-label="Search movies and TV shows"
             placeholder="Search for movies, TV shows..."
             className="h-12 border-white/10 bg-white/10 pl-10 pr-10 text-white placeholder:text-white/50"
             value={query}

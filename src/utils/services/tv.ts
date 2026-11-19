@@ -189,7 +189,7 @@ export async function getTVShowImages(id: number): Promise<TMDBImagesResponse> {
     return response.data;
   } catch (error) {
     console.error(`Error fetching images for TV show ${id}:`, error);
-    return { backdrops: [], posters: [] };
+    return { backdrops: [], posters: [], logos: [] };
   }
 }
 

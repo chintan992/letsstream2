@@ -109,7 +109,7 @@ function injectSEO() {
     // Replace title
     html = html.replace(
       /<title>.*?<\/title>/i,
-      `<title>${config.title}</title>`
+      `<title data-static-seo="1">${config.title}</title>`
     );
 
     // Strip any existing description to prevent duplicate description tags in pre-rendered output
@@ -120,22 +120,22 @@ function injectSEO() {
 
     // Structured meta tags to inject before </head>
     const metaTags = `
-    <meta name="description" content="${config.description}" />
-    <meta name="keywords" content="${config.keywords}" />
-    <link rel="canonical" href="${canonicalUrl}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Let's Stream" />
-    <meta property="og:url" content="${canonicalUrl}" />
-    <meta property="og:title" content="${config.title}" />
-    <meta property="og:description" content="${config.description}" />
-    <meta property="og:image" content="${defaultImage}" />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="${canonicalUrl}" />
-    <meta name="twitter:title" content="${config.title}" />
-    <meta name="twitter:description" content="${config.description}" />
-    <meta name="twitter:image" content="${defaultImage}" />
+    <meta data-static-seo="1" name="description" content="${config.description}" />
+    <meta data-static-seo="1" name="keywords" content="${config.keywords}" />
+    <link data-static-seo="1" rel="canonical" href="${canonicalUrl}" />
+    <meta data-static-seo="1" property="og:type" content="website" />
+    <meta data-static-seo="1" property="og:site_name" content="Let's Stream" />
+    <meta data-static-seo="1" property="og:url" content="${canonicalUrl}" />
+    <meta data-static-seo="1" property="og:title" content="${config.title}" />
+    <meta data-static-seo="1" property="og:description" content="${config.description}" />
+    <meta data-static-seo="1" property="og:image" content="${defaultImage}" />
+    <meta data-static-seo="1" property="og:image:width" content="512" />
+    <meta data-static-seo="1" property="og:image:height" content="512" />
+    <meta data-static-seo="1" name="twitter:card" content="summary_large_image" />
+    <meta data-static-seo="1" name="twitter:url" content="${canonicalUrl}" />
+    <meta data-static-seo="1" name="twitter:title" content="${config.title}" />
+    <meta data-static-seo="1" name="twitter:description" content="${config.description}" />
+    <meta data-static-seo="1" name="twitter:image" content="${defaultImage}" />
     `;
 
     html = html.replace("</head>", `${metaTags}\n  </head>`);

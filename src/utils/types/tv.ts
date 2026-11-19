@@ -1,13 +1,13 @@
 import { Media, Genre, Company } from "../types";
 
-interface Creator {
+export interface Creator {
   id: number;
-  credit_id: string;
+  credit_id?: string;
   name: string;
-  gender: number;
-  profile_path: string | null;
-  department: string;
-  job: string;
+  gender?: number;
+  profile_path?: string | null;
+  department?: string;
+  job?: string;
 }
 
 export interface TVDetails extends Omit<Media, "name" | "first_air_date"> {
@@ -30,5 +30,9 @@ export interface TVDetails extends Omit<Media, "name" | "first_air_date"> {
   production_companies: Company[];
   certification: string;
   logo_path: string | null;
-  created_by: Creator[]; // Add the created_by field
+  // Present on the TMDB payload but not populated by `getTVDetails`, which
+  // fetches creators and ratings through separate endpoints.
+  created_by?: Creator[];
+  origin_country?: string[];
+  vote_count?: number;
 }

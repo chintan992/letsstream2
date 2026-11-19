@@ -79,7 +79,9 @@ export function HeroControls({
             >
               {index === currentIndex && (
                 <m.div
-                  ref={el => (paginationProgressRefs.current[index] = el)}
+                  ref={el => {
+                    paginationProgressRefs.current[index] = el;
+                  }}
                   className="h-full bg-white"
                   initial={{ width: "0%" }}
                   animate={{ width: "100%" }}

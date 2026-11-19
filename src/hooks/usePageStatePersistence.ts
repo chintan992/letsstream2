@@ -256,7 +256,9 @@ function usePageStatePersistence<T>(
   const setStateAndPersist = useCallback<SetStateAction<T>>(newState => {
     setState(prevState => {
       const newStateValue =
-        typeof newState === "function" ? newState(prevState) : newState;
+        typeof newState === "function"
+          ? (newState as (prev: T) => T)(prevState)
+          : newState;
       return newStateValue;
     });
   }, []);

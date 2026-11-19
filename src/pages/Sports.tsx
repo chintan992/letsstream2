@@ -77,7 +77,7 @@ const Sports = () => {
       sortOrder: "time",
       showFilters: true,
       dateRange: persistedState.dateRange,
-    }
+    } as SportsState
   );
 
   const {

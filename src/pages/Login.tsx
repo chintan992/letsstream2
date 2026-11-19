@@ -28,7 +28,11 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   // Set by ProtectedRoute so a sign-in returns to the page that sent us here.
-  const redirectTo = (location.state as { from?: string } | null)?.from || "/";
+  // Only same-origin absolute paths are honoured: a `//evil.com` or
+  // `https://evil.com` value would otherwise be handed straight to navigate().
+  const requested = (location.state as { from?: string } | null)?.from;
+  const redirectTo =
+    requested && /^\/(?!\/|\\)/.test(requested) ? requested : "/";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

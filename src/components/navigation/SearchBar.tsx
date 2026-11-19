@@ -224,6 +224,7 @@ const SearchBar = ({
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-white/60" />
         <Input
           type="search"
+          aria-label="Search movies and TV shows"
           placeholder={isMobile ? "Search..." : "Search... (Press /)"}
           className="search-input h-10 pl-10 pr-20" // Increased padding right for buttons
           value={searchQuery}

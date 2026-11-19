@@ -1,11 +1,12 @@
 import { m } from "motion/react";
+import type { Variants } from "motion/react";
 import React, { ReactNode } from "react";
 
 interface PageTransitionProps {
   children: ReactNode;
 }
 
-const pageVariants = {
+const pageVariants: Variants = {
   initial: {
     opacity: 0,
     y: 20,

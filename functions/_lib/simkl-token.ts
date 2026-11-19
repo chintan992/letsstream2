@@ -8,11 +8,7 @@ export interface Env {
 const SIMKL_API_URL = "https://api.simkl.com";
 
 export default {
-  async fetch(
-    request: Request,
-    env: Env,
-    _ctx?: ExecutionContext
-  ): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const allowedOrigins = new Set(
       (env.SIMKL_ALLOWED_ORIGINS ?? "")

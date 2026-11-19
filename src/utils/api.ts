@@ -14,6 +14,9 @@ export * from "./services/trending";
 export * from "./config/constants";
 
 // Re-export types
+// `movie.ts` redeclares `CrewMember` with the same shape as `tmdb.ts`; exporting
+// both through a star re-export is a compile error, so export the movie type
+// explicitly and let the tmdb one keep the name.
 export * from "./types/tmdb";
-export * from "./types/movie";
+export type { MovieDetails } from "./types/movie";
 export * from "./types/tv";

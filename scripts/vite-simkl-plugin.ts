@@ -63,7 +63,9 @@ export function simklApiPlugin(values: Record<string, string>): Plugin {
               headers,
               ...(method === "GET" || method === "HEAD"
                 ? {}
-                : { body: await readBody(req) }),
+                : // Node's Uint8Array is a valid fetch body at runtime, but the
+                  // undici typings only accept BufferSource/Blob/FormData/etc.
+                  { body: (await readBody(req)) as unknown as BodyInit }),
             }
           );
           const response = await simklWorker.fetch(request, env);

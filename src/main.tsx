@@ -1,7 +1,6 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import BootError from "./components/BootError";
-import { initSecurity } from "./utils/security";
 import "./index.css";
 
 // Type for the beforeinstallprompt event
@@ -120,5 +119,4 @@ async function startApp() {
 }
 
 installGlobalErrorHandlers();
-initSecurity();
 void startApp();

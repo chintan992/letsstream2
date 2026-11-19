@@ -85,14 +85,20 @@ export interface CrewMember {
 export interface TMDBImage {
   file_path: string;
   vote_average: number;
+  vote_count: number;
+  iso_639_1: string | null;
   width: number;
   height: number;
   aspect_ratio: number;
 }
 
 export interface TMDBImagesResponse {
+  id?: number;
   backdrops: TMDBImage[];
   posters: TMDBImage[];
+  // TMDB returns logos on the same endpoint; the details pages pick the best
+  // English one for the hero title art.
+  logos: TMDBImage[];
 }
 
 export interface TMDBKeyword {

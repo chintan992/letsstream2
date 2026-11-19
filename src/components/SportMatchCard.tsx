@@ -149,6 +149,12 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
               onClick={handleFavoriteClick}
               size="icon"
               variant="ghost"
+              aria-label={
+                favorited
+                  ? `Remove ${match.title} from favourites`
+                  : `Add ${match.title} to favourites`
+              }
+              aria-pressed={favorited}
               className={cn(
                 "absolute bottom-3 right-3 z-20 h-9 w-9 rounded-full backdrop-blur-md transition-all duration-300",
                 favorited

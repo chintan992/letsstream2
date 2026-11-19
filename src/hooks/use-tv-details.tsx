@@ -14,20 +14,22 @@ import {
   getTVShowContentRatings,
   getTVEpisodeWithGuests,
 } from "@/utils/api";
-import { TVDetails, Episode, Media, CastMember } from "@/utils/types";
+import {
+  TVDetails,
+  Episode,
+  Media,
+  CastMember,
+  Creator,
+  Image,
+} from "@/utils/types";
 import { useWatchHistory } from "@/hooks/watch-history";
 import { useFavorites } from "@/hooks/favorites";
 import { useWatchlist } from "@/hooks/watchlist";
 import { useToast } from "@/hooks/use-toast";
 
-interface Creator {
-  id: number;
-  name: string;
-}
-
 interface Images {
-  backdrops: { file_path: string }[];
-  posters: { file_path: string }[];
+  backdrops: Image[];
+  posters: Image[];
 }
 
 interface Keyword {

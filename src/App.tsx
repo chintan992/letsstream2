@@ -67,6 +67,19 @@ function App() {
   const isDevelopment = import.meta.env.DEV;
   const { toast } = useToast();
 
+  // `scripts/inject-seo.cjs` prerenders per-route SEO tags so crawlers that do
+  // not run JS see the right title/description/canonical. React Helmet then
+  // renders its own copy of those tags, which left every page with two
+  // canonicals, two descriptions and two titles. Worse, the prerendered tags
+  // were never updated on client-side navigation, so the first canonical kept
+  // pointing at the previous route. Hand the head over to Helmet and drop the
+  // prerendered copies once it has them.
+  useEffect(() => {
+    document.head
+      .querySelectorAll("[data-static-seo]")
+      .forEach(element => element.remove());
+  }, []);
+
   useEffect(() => {
     const handleError = (event: CustomEvent) => {
       const { title, description, variant } = event.detail;
@@ -80,7 +93,7 @@ function App() {
 
   return (
     <HelmetProvider>
-      <SEO themeColor="#000000" />
+      <SEO themeColor="#09090b" />
       <QueryClientProviderWrapper>
         <BrowserRouter>
           <LazyMotion features={domAnimation}>

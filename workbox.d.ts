@@ -47,3 +47,6 @@ declare module "workbox-build" {
     };
   }
 }
+
+// Marks this file as a module so it can be imported for its augmentations.
+export {};

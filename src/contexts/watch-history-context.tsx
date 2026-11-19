@@ -521,7 +521,7 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
       if (!initialFetchDone || user) {
         setIsLoading(true);
         try {
-          await fetchWatchHistory(true, historySortOrderRef.current);
+          await fetchWatchHistoryRef.current(true, historySortOrderRef.current);
         } catch (error) {
           console.error("Error fetching data:", error);
         }
@@ -532,6 +532,11 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
     };
 
     fetchAllData();
+    // Intentionally keyed on the user only: `fetchWatchHistory` is reached
+    // through a latest-value ref, and `initialFetchDone` is read from the
+    // render that accompanies a user change. Re-running on either would
+    // double-fetch on every write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
 
   // Closes an in-flight SIMKL playback session when the provider unmounts, so

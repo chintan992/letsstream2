@@ -1,0 +1,30 @@
+# Cloudflare Pages serves this file as response headers; it is not a route.
+# Netlify equivalents live in netlify.toml.
+#
+# A restrictive script-src is deliberately omitted: the app renders JSON-LD and
+# loads the Cast SDK, and a CSP that breaks those is worse than none. Add one
+# with a tested allowlist before shipping.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Hashed, content-addressed build output can be cached forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The HTML shell references hashed assets and must revalidate.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/icons/*
+  Cache-Control: public, max-age=604800
+
+/screenshots/*
+  Cache-Control: public, max-age=604800

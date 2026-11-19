@@ -12,8 +12,8 @@
     "standalone"
   ],
   "orientation": "any",
-  "background_color": "#0f0f0f",
-  "theme_color": "#3b82f6",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "icons": [
     {
       "src": "icons/icon-48x48.png",
@@ -72,7 +72,12 @@
       "short_name": "Let's Stream",
       "description": "Watch movies and TV shows online",
       "url": "/",
-      "icons": [{ "src": "icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
   "screenshots": [
@@ -83,29 +88,21 @@
       "form_factor": "wide"
     }
   ],
-  "categories": ["entertainment", "movies", "tv shows", "streaming"],
+  "categories": [
+    "entertainment",
+    "movies",
+    "tv"
+  ],
   "prefer_related_applications": false,
   "scope": "/",
-  "scope_extensions": [
-    { "origin": "https://letsstream.chintan992.dev", "type": "origin" }
-  ],
-  "display_override": [
-    "window-controls-overlay",
-    "fullscreen",
-    "browser",
-    "standalone"
-  ],
   "launch_handler": {
-    "client_mode": ["navigate-existing", "auto"]
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
   },
-  "protocol_handlers": [
-    {
-      "protocol": "mailto",
-      "url": "/newEmail?to=%s"
-    }
-  ],
   "offline_enabled": true,
-  "lang": "en-US",
+  "lang": "en",
   "dir": "ltr",
   "version": "2.0.0",
   "related_applications": []
