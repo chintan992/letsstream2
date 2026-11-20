@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { getMatchStreamsById, getMatchById } from "@/utils/sports-api";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { saveLocalData, getLocalData } from "@/utils/supabase";
+import { saveLocalData, getLocalData } from "@/utils/local-storage";
 
 const SportMatchPlayer = () => {
   const { id: matchId } = useParams();

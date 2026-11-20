@@ -1,3 +1,6 @@
+// Local storage helpers and id generation. (This file used to be named
+// `supabase.ts`, which had nothing to do with Supabase.)
+
 // Generate a unique ID for database records
 export const generateId = () => {
   const timestamp = Date.now().toString(36);
