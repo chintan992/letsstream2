@@ -175,7 +175,8 @@ class RecommendationEngine {
     let weights = 0;
 
     // Genre matching
-    if (media.genre_ids) {
+    // An empty genre list divides by zero and poisons the whole score with NaN.
+    if (media.genre_ids && media.genre_ids.length > 0) {
       const genreScore =
         media.genre_ids.reduce(
           (sum, genreId) =>

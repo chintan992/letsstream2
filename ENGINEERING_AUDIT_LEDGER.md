@@ -10,6 +10,11 @@ Legend **Status**: `fixed` = patched and verified · `open` = confirmed defect, 
 Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors / 7 warnings ·
 `vitest` 55/55 · `npm audit` 0 high/critical, 12 moderate (dev tooling only).
 
+Current state (44 findings): 36 fixed · 2 open (E20, E28) · 5 accepted (E15, E16, E21, E25, E26) ·
+1 blocked on the owner (E1).
+Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `prettier --check` clean ·
+`npm audit` 0 · `npm run build` ok.
+
 ---
 
 ## Findings
@@ -284,7 +289,7 @@ The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
 | Type gate           | `npm run tsc`                                               | exit 0, both projects                                      |
 | App types           | `tsc -p tsconfig.app.json --noEmit`                         | 0 errors (was 34)                                          |
 | Node types          | `tsc -p tsconfig.node.json --noEmit`                        | 0 errors (was 5)                                           |
-| Lint                | `eslint .`                                                  | 0 errors, 7 pre-existing warnings                          |
+| Lint                | `eslint .`                                                  | 0 errors, 6 pre-existing warnings                          |
 | Build               | `npm run build`                                             | completes; SEO injected for 13 routes                      |
 | Manifest            | `grep 'rel="manifest"' dist/index.html`                     | exactly one, `/manifest.json`                              |
 | PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}` | all present                                                |
@@ -297,3 +302,10 @@ The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
 | Labels & landmarks  | Playwright sweep of 6 routes                                | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere |
 | Dependencies        | `npm audit`                                                 | 0 vulnerabilities (was 12 moderate)                        |
 | Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                  | neither present                                            |
+| Movie retry / 404   | Playwright: bogus id vs blocked TMDB, then retry            | "not found" (no retry) vs error + retry loads the movie    |
+| Page state flush    | `vitest` hook test, unmount inside the debounce window      | value persisted (failed before the fix)                    |
+| Stream fetch        | `vitest` hook test, source switched mid-flight              | spinner stays with the newest request                      |
+| Movies filters      | Playwright: change sort, reload, open a card, go back       | "Highest Rated" survives all three                         |
+| Movies URL params   | Playwright: `/movie?genre=28&sort=title`                    | URL wins: Title (A-Z) + Action                             |
+| Corrupted storage   | Playwright: `searchHistory = {"bad":true}`                  | page renders, no errors                                    |
+| Playback progress   | `clampResumeTime` unit tests (4 cases)                      | stale position clamped, unknown duration passed through    |
