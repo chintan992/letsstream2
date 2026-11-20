@@ -32,7 +32,7 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable    |
 | E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                        |
 | E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`        |
-| E17 | correctness | low      | open     | `src/utils/supabase.ts` is a localStorage helper, not Supabase                    |
+| E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)    |
 | E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths             |
 | E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player        |
 | E20 | seo         | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card                               |
