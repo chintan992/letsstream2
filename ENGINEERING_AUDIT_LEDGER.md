@@ -216,7 +216,14 @@ effect and touching ~40 files would bury the behavioural fixes.
   Applied the stretched-link pattern and a trophy-placeholder fallback. Verified: nested → 0, broken
   images → 0, favourite click stays on `/sports`, card click → `/sports/player/27493`.
 
-## Pass 10 — Bundle secrets (E25)
+## Pass 10 — Idempotent restore (E29)
+
+Restore merges and never deletes, so restoring the same file twice appended a second copy of every
+favourite and watchlist row. The restore loop now reads the user's existing `(media_type, media_id)`
+pairs for each collection first (a failed pre-read only logs and falls back to the old behaviour) and
+skips rows already present. Skipped counts are surfaced in the result UI alongside added/updated/errors.
+
+## Pass 11 — Bundle secrets (E25)
 
 Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
 rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.

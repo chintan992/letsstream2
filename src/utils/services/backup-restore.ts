@@ -55,9 +55,24 @@ export interface RestoreResult {
   success: boolean;
   message: string;
   stats: {
-    watchHistory: { added: number; updated: number; errors: number };
-    favorites: { added: number; updated: number; errors: number };
-    watchlist: { added: number; updated: number; errors: number };
+    watchHistory: {
+      added: number;
+      updated: number;
+      skipped: number;
+      errors: number;
+    };
+    favorites: {
+      added: number;
+      updated: number;
+      skipped: number;
+      errors: number;
+    };
+    watchlist: {
+      added: number;
+      updated: number;
+      skipped: number;
+      errors: number;
+    };
   };
 }
 
@@ -489,9 +504,9 @@ export async function restoreBackup(
     success: false,
     message: "",
     stats: {
-      watchHistory: { added: 0, updated: 0, errors: 0 },
-      favorites: { added: 0, updated: 0, errors: 0 },
-      watchlist: { added: 0, updated: 0, errors: 0 },
+      watchHistory: { added: 0, updated: 0, skipped: 0, errors: 0 },
+      favorites: { added: 0, updated: 0, skipped: 0, errors: 0 },
+      watchlist: { added: 0, updated: 0, skipped: 0, errors: 0 },
     },
   };
 
@@ -552,8 +567,42 @@ export async function restoreBackup(
         let batchCount = 0;
         const maxBatchSize = 500;
 
+        // Restoring the same backup again used to append a second copy of every
+        // title, because restore merges rather than replaces. Skip rows that
+        // already exist for this user so restore is idempotent.
+        const existingKeys = new Set<string>();
+        try {
+          const existingSnapshot = await getDocs(
+            query(collectionRef, where("user_id", "==", targetUserId))
+          );
+          existingSnapshot.forEach(existingDoc => {
+            const existing = existingDoc.data() as {
+              media_type?: unknown;
+              media_id?: unknown;
+            };
+            existingKeys.add(
+              `${String(existing.media_type)}:${String(existing.media_id)}`
+            );
+          });
+        } catch (error) {
+          // A failed pre-read must not block the restore; worst case we fall back
+          // to the old append behaviour.
+          console.warn(
+            `Could not read existing ${collectionInfo.name} rows; restore may duplicate titles.`,
+            error
+          );
+        }
+
         for (const item of collectionInfo.data) {
           try {
+            const itemKey = `${String(item.media_type)}:${String(item.media_id)}`;
+            if (existingKeys.has(itemKey)) {
+              result.stats[collectionInfo.name as keyof typeof result.stats]
+                .skipped++;
+              continue;
+            }
+            existingKeys.add(itemKey);
+
             // Update user_id to target user
             const itemData = { ...item, user_id: targetUserId };
 
@@ -644,9 +693,9 @@ export async function restoreBackup(
 
       // Reset stats for retry
       result.stats = {
-        watchHistory: { added: 0, updated: 0, errors: 0 },
-        favorites: { added: 0, updated: 0, errors: 0 },
-        watchlist: { added: 0, updated: 0, errors: 0 },
+        watchHistory: { added: 0, updated: 0, skipped: 0, errors: 0 },
+        favorites: { added: 0, updated: 0, skipped: 0, errors: 0 },
+        watchlist: { added: 0, updated: 0, skipped: 0, errors: 0 },
       };
 
       // If this is not the last attempt, wait before retrying

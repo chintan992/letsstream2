@@ -128,9 +128,9 @@ export function RestoreBackupSection({ user }: { user: User }) {
         message:
           error instanceof Error ? error.message : "Unknown error occurred",
         stats: {
-          watchHistory: { added: 0, updated: 0, errors: 0 },
-          favorites: { added: 0, updated: 0, errors: 0 },
-          watchlist: { added: 0, updated: 0, errors: 0 },
+          watchHistory: { added: 0, updated: 0, skipped: 0, errors: 0 },
+          favorites: { added: 0, updated: 0, skipped: 0, errors: 0 },
+          watchlist: { added: 0, updated: 0, skipped: 0, errors: 0 },
         },
       });
       toast({
@@ -259,18 +259,21 @@ export function RestoreBackupSection({ user }: { user: User }) {
                   <p className="font-medium">Watch History</p>
                   <p>Added: {restoreResult.stats.watchHistory.added}</p>
                   <p>Updated: {restoreResult.stats.watchHistory.updated}</p>
+                  <p>Skipped: {restoreResult.stats.watchHistory.skipped}</p>
                   <p>Errors: {restoreResult.stats.watchHistory.errors}</p>
                 </div>
                 <div>
                   <p className="font-medium">Favorites</p>
                   <p>Added: {restoreResult.stats.favorites.added}</p>
                   <p>Updated: {restoreResult.stats.favorites.updated}</p>
+                  <p>Skipped: {restoreResult.stats.favorites.skipped}</p>
                   <p>Errors: {restoreResult.stats.favorites.errors}</p>
                 </div>
                 <div>
                   <p className="font-medium">Watchlist</p>
                   <p>Added: {restoreResult.stats.watchlist.added}</p>
                   <p>Updated: {restoreResult.stats.watchlist.updated}</p>
+                  <p>Skipped: {restoreResult.stats.watchlist.skipped}</p>
                   <p>Errors: {restoreResult.stats.watchlist.errors}</p>
                 </div>
               </div>
