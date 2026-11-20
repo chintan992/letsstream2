@@ -107,8 +107,8 @@ async function startApp() {
   try {
     // Imported dynamically so a failure while evaluating the app's modules is
     // caught and reported instead of producing a blank page.
-    const { default: HapticApp } = await import("./HapticApp");
-    render(<HapticApp />);
+    const { default: App } = await import("./App");
+    render(<App />);
   } catch (error) {
     renderBootError(
       "Unable to start Let's Stream",

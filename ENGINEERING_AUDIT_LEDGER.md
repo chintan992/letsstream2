@@ -54,6 +54,7 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | E36 | a11y        | med      | fixed    | Measured contrast: `text-white/40` 3.74:1, `/30` 2.59:1, `/20` 1.75:1                            |
 | E37 | data        | med      | fixed    | Debounced page state was dropped on unmount; `clearState` could be undone by a pending write     |
 | E38 | correctness | med      | fixed    | Aborted stream fetch hid the spinner for the request that replaced it                            |
+| E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                       |
 
 ---
 
