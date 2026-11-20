@@ -34,7 +34,10 @@ export const DownloadSection: React.FC<DownloadSectionProps> = ({
     triggerHapticFeedback(25);
     const url = getDownloadUrl();
     if (url !== "#") {
-      window.open(url, "_blank");
+      // `window.open` does not imply noopener the way an anchor with
+      // target="_blank" does; without it the opened page can navigate this tab
+      // back to a phishing page (reverse tabnabbing).
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   };
 

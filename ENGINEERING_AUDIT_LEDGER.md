@@ -57,6 +57,8 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                       |
 | E40 | correctness | high     | fixed    | A TMDB network failure was reported as "Movie/TV not found" with no way to retry                 |
 | E41 | correctness | high     | fixed    | Playback position was never saved (always 0), so Continue Watching never resumed                 |
+| E42 | security    | med      | fixed    | `window.open(url, "_blank")` left `window.opener` writable (reverse tabnabbing)                  |
+| E43 | robustness  | med      | fixed    | Corrupted `localStorage.searchHistory` crashed the search page during render                     |
 
 ---
 

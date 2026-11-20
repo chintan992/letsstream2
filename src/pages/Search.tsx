@@ -108,13 +108,22 @@ const Search = () => {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [mediaSuggestions, setMediaSuggestions] = useState<Media[]>([]);
   const [searchHistory, setSearchHistory] = useState<string[]>(() => {
-    const saved = localStorage.getItem("searchHistory");
-    if (!saved) return [];
     try {
-      return JSON.parse(saved);
+      const saved = localStorage.getItem("searchHistory");
+      if (!saved) return [];
+      const parsed: unknown = JSON.parse(saved);
+      // A corrupted or legacy value must not crash the page: only an array of
+      // strings is usable, and `.map` on anything else throws during render.
+      return Array.isArray(parsed)
+        ? parsed.filter((entry): entry is string => typeof entry === "string")
+        : [];
     } catch (error) {
       console.error("Error parsing search history:", error);
-      localStorage.removeItem("searchHistory");
+      try {
+        localStorage.removeItem("searchHistory");
+      } catch {
+        // Storage may be unavailable (private mode); nothing to clean up.
+      }
       return [];
     }
   });
