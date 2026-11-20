@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useScrollRestoration, usePageStatePersistence } from "@/hooks";
 import SEO from "@/components/SEO";
 import { trackMediaPreference } from "@/lib/analytics";
@@ -37,37 +37,43 @@ const Movies = () => {
       viewMode: "grid",
     });
 
-  // Initialize state from URL params
+  // Initialize state from URL params. An absent param means "no opinion", not
+  // "the default": treating `/movie` as `?genre=all&sort=default` made every
+  // return to the browse page discard the persisted genre/sort (and clear it).
   const urlParams = new URLSearchParams(window.location.search);
-  const urlGenre = urlParams.get("genre") || "all";
+  const rawGenre = urlParams.get("genre");
+  const rawSort = urlParams.get("sort");
+  const urlGenre = rawGenre ?? "all";
   const urlSortBy =
-    (urlParams.get("sort") as
-      "default" | "title" | "release_date" | "rating") || "default";
+    (rawSort as "default" | "title" | "release_date" | "rating") || "default";
 
-  const initialShouldUsePersistedRef = useRef(
-    persistedState.genreFilter === urlGenre &&
-      persistedState.sortBy === urlSortBy
+  // Frozen at mount: later state writes must not flip the decision, but this
+  // is plain state (not a ref) so it can be read during render.
+  const [initialShouldUsePersisted] = useState(
+    () =>
+      (rawGenre === null || persistedState.genreFilter === urlGenre) &&
+      (rawSort === null || persistedState.sortBy === urlSortBy)
   );
 
-  // eslint-disable-next-line react-hooks/refs
   const [activeTab, setActiveTab] = useState<"popular" | "top_rated">(() =>
-    initialShouldUsePersistedRef.current ? persistedState.activeTab : "popular"
+    initialShouldUsePersisted ? persistedState.activeTab : "popular"
   );
-  // eslint-disable-next-line react-hooks/refs
   const [viewMode, setViewMode] = useState<"grid" | "list">(() =>
-    initialShouldUsePersistedRef.current ? persistedState.viewMode : "grid"
+    initialShouldUsePersisted ? persistedState.viewMode : "grid"
   );
   const [sortBy, setSortBy] = useState<
     "default" | "title" | "release_date" | "rating"
-  >(urlSortBy);
-  const [genreFilter, setGenreFilter] = useState<string>(urlGenre);
+  >(() => (initialShouldUsePersisted ? persistedState.sortBy : urlSortBy));
+  const [genreFilter, setGenreFilter] = useState<string>(() =>
+    initialShouldUsePersisted ? persistedState.genreFilter : urlGenre
+  );
 
   // Apply scroll restoration
   useScrollRestoration();
 
   // Effect to update persisted state when state changes
   useEffect(() => {
-    if (initialShouldUsePersistedRef.current) {
+    if (initialShouldUsePersisted) {
       setPersistedState(prevState => ({
         ...prevState,
         activeTab,
@@ -76,14 +82,21 @@ const Movies = () => {
         viewMode,
       }));
     }
-  }, [activeTab, sortBy, genreFilter, viewMode, setPersistedState]);
+  }, [
+    activeTab,
+    sortBy,
+    genreFilter,
+    viewMode,
+    setPersistedState,
+    initialShouldUsePersisted,
+  ]);
 
   // Clear persisted state if filters don't match
   useEffect(() => {
-    if (!initialShouldUsePersistedRef.current) {
+    if (!initialShouldUsePersisted) {
       clearPersistedState();
     }
-  }, [clearPersistedState]);
+  }, [initialShouldUsePersisted, clearPersistedState]);
 
   // Track initial page visit
   useEffect(() => {
