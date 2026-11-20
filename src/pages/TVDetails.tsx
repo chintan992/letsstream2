@@ -82,6 +82,7 @@ const TVDetailsPage = () => {
     handleToggleFavorite,
     handleToggleWatchlist,
     getLastWatchedEpisode,
+    reload,
     creators,
     images,
     keywords,
@@ -195,9 +196,14 @@ const TVDetailsPage = () => {
           noIndex={true}
         />
         <h1 className="mb-4 text-2xl text-white">{error}</h1>
-        <Button onClick={() => navigate("/")} variant="outline">
-          Return to Home
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {error !== "TV show not found" && (
+            <Button onClick={reload}>Try again</Button>
+          )}
+          <Button onClick={() => navigate("/")} variant="outline">
+            Return to Home
+          </Button>
+        </div>
       </div>
     );
   }

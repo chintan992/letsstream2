@@ -97,6 +97,10 @@ export const useTVDetails = (id: string | undefined) => {
 
   const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useWatchlist();
 
+  // Bumped by the page's retry button to re-run the details fetch.
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken(token => token + 1), []);
+
   useEffect(() => {
     const fetchTVData = async () => {
       if (!id) {
@@ -175,7 +179,7 @@ export const useTVDetails = (id: string | undefined) => {
     };
 
     fetchTVData();
-  }, [id]);
+  }, [id, reloadToken]);
 
   useEffect(() => {
     const fetchEpisodes = async () => {
@@ -420,6 +424,7 @@ export const useTVDetails = (id: string | undefined) => {
     handleToggleFavorite,
     handleToggleWatchlist,
     getLastWatchedEpisode,
+    reload,
     navigate,
     creators,
     images,

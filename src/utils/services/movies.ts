@@ -1,3 +1,4 @@
+import axios from "axios";
 import { tmdb } from "./tmdb";
 import { trackEvent } from "@/lib/analytics";
 import { Media } from "../types";
@@ -63,11 +64,17 @@ export async function getMovieDetails(
       tmdb.get<TMDBMovieDetailsResult>(
         `/movie/${id}?append_to_response=release_dates,credits`
       ),
-      tmdb.get<TMDBImagesResponse>(`/movie/${id}/images`),
+      // Images are decorative: failing to load them must not take down the
+      // whole page, so this request is allowed to fail softly.
+      tmdb.get<TMDBImagesResponse>(`/movie/${id}/images`).catch(() => null),
     ]);
 
     const detailsData = detailsResponse.data;
-    const imagesData = imagesResponse.data;
+    const imagesData: TMDBImagesResponse = imagesResponse?.data ?? {
+      backdrops: [],
+      posters: [],
+      logos: [],
+    };
 
     let certification = "";
     if (detailsData.release_dates && detailsData.release_dates.results) {
@@ -124,6 +131,13 @@ export async function getMovieDetails(
       logo_path: bestLogo ? bestLogo.file_path : null,
     };
   } catch (error) {
+    // Only a 404 means "this movie does not exist". Anything else (network
+    // failure, rate limit, 5xx) must reach the page as a retryable error
+    // instead of being reported as a missing movie.
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return null;
+    }
+
     console.error(`Error fetching movie details for id ${id}:`, error);
     // Log API error to analytics
     await trackEvent({
@@ -134,7 +148,7 @@ export async function getMovieDetails(
         movieId: id,
       },
     });
-    return null;
+    throw error;
   }
 }
 

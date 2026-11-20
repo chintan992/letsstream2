@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { useScrollRestoration } from "@/hooks";
 import { useParams, useNavigate } from "react-router-dom";
 import SEO from "@/components/SEO";
@@ -139,6 +139,8 @@ const MovieDetailsPage = () => {
   const { movie, recommendations, cast, directors, images, isLoading, error } =
     state;
   const [ui, uiDispatch] = useReducer(uiReducer, initialUiState);
+  // Bumped by the error state's retry button to re-run the fetch effect.
+  const [reloadKey, setReloadKey] = useState(0);
   // Expose helpers for readability
   const { addToWatchHistory } = useWatchHistory();
 
@@ -208,7 +210,7 @@ const MovieDetailsPage = () => {
     };
 
     fetchMovie();
-  }, [id]);
+  }, [id, reloadKey]);
 
   useEffect(() => {
     const fetchTrailer = async () => {
@@ -339,16 +341,27 @@ const MovieDetailsPage = () => {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
         <SEO
-          title="Movie Not Found"
-          description="The requested movie could not be found on Let's Stream."
+          title={error ? "Movie unavailable" : "Movie Not Found"}
+          description={
+            error
+              ? "The movie could not be loaded right now. Please try again."
+              : "The requested movie could not be found on Let's Stream."
+          }
           noIndex={true}
         />
         <h1 className="mb-4 text-2xl text-white">
           {error || "Movie not found"}
         </h1>
-        <Button onClick={() => navigate("/")} variant="outline">
-          Return to Home
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {error && error !== "Movie not found" && (
+            <Button onClick={() => setReloadKey(key => key + 1)}>
+              Try again
+            </Button>
+          )}
+          <Button onClick={() => navigate("/")} variant="outline">
+            Return to Home
+          </Button>
+        </div>
       </div>
     );
   }

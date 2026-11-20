@@ -55,6 +55,7 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | E37 | data        | med      | fixed    | Debounced page state was dropped on unmount; `clearState` could be undone by a pending write     |
 | E38 | correctness | med      | fixed    | Aborted stream fetch hid the spinner for the request that replaced it                            |
 | E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                       |
+| E40 | correctness | high     | fixed    | A TMDB network failure was reported as "Movie/TV not found" with no way to retry                 |
 
 ---
 

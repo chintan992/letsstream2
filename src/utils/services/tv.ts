@@ -163,11 +163,13 @@ export async function getTVDetails(id: number): Promise<TVDetails | null> {
       logo_path: bestLogo ? bestLogo.file_path : null,
     };
   } catch (error) {
+    // 404 = no such show; anything else is a real failure the page should
+    // surface as retryable rather than as "TV show not found".
     if (axios.isAxiosError(error) && error.response?.status === 404) {
       return null;
     }
     console.error(`Error fetching TV details for id ${id}:`, error);
-    return null;
+    throw error;
   }
 }
 
