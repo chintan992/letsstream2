@@ -5,7 +5,6 @@ export * from "./services/search";
 export * from "./services/media";
 export * from "./services/tmdb";
 export * from "./services/genres";
-export * from "./services/stream-providers";
 export * from "./services/videos";
 export * from "./services/credits";
 export * from "./services/reviews";

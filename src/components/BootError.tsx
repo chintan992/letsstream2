@@ -1,5 +1,3 @@
-import React from "react";
-
 interface BootErrorProps {
   title: string;
   message: string;

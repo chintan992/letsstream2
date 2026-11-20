@@ -25,7 +25,6 @@ import {
 import { useWatchHistory } from "@/hooks/watch-history";
 import { useFavorites } from "@/hooks/favorites";
 import { useWatchlist } from "@/hooks/watchlist";
-import { useToast } from "@/hooks/use-toast";
 
 interface Images {
   backdrops: Image[];
@@ -90,7 +89,6 @@ export const useTVDetails = (id: string | undefined) => {
   const [guestStars, setGuestStars] = useState<Record<number, GuestStar[]>>({});
 
   const navigate = useNavigate();
-  const { toast } = useToast();
   const { watchHistory } = useWatchHistory();
 
   const { addToFavorites, removeFromFavorites, isInFavorites } = useFavorites();

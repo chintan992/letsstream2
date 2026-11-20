@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { triggerHapticFeedback } from "@/utils/haptic-feedback";
 import PWAInstallPrompt from "./PWAInstallPrompt";
 import { Menu, X } from "lucide-react";

@@ -21,7 +21,6 @@ import AppRoutes from "./routes.tsx";
 import { useToast } from "./components/ui/use-toast";
 import { Toaster } from "./components/ui/toaster";
 import "./styles/notifications.css";
-import { FeatureNotificationsListener } from "./hooks/FeatureNotificationsListener";
 
 const createQueryClient = () =>
   new QueryClient({
@@ -109,7 +108,6 @@ function App() {
                           <FavoritesProvider>
                             <WatchlistProvider>
                               <UserProfileProvider>
-                                <FeatureNotificationsListener />
                                 {isDevelopment && <ServiceWorkerDebugPanel />}
                                 <AppRoutes />
                                 <Toaster />

@@ -1,5 +1,5 @@
 import React from "react";
-import { Search, X, Filter, SlidersHorizontal } from "lucide-react";
+import { Search, X, Filter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/select";
 import DateRangeFilter, { DateRangePreset } from "@/components/DateRangeFilter";
 import { Sport } from "@/utils/sports-types";
-import { useUserPreferences } from "@/hooks/user-preferences";
 import { cn } from "@/lib/utils";
 
 interface SportsFilterBarProps {
@@ -45,8 +44,6 @@ const SportsFilterBar = ({
   onToggleFilters,
   className,
 }: SportsFilterBarProps) => {
-  const { userPreferences } = useUserPreferences();
-  const accentColor = userPreferences?.accentColor || "hsl(var(--accent))";
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   const hasActiveFilters =

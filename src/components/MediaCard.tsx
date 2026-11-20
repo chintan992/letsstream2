@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useWatchHistory } from "@/hooks/watch-history";
+
 import { useFavorites } from "@/hooks/favorites";
 import { useWatchlist } from "@/hooks/watchlist";
 import { Link, useNavigate } from "react-router-dom";
@@ -18,7 +18,6 @@ import { trackMediaPreference, trackMediaView } from "@/lib/analytics";
 interface MediaCardProps {
   media: Media;
   className?: string;
-  featured?: boolean;
   minimal?: boolean;
 }
 
@@ -27,7 +26,7 @@ interface MediaCardProps {
  * @param {MediaCardProps} props
  */
 const MediaCard = React.memo(
-  ({ media, className, featured = false, minimal = false }: MediaCardProps) => {
+  ({ media, className, minimal = false }: MediaCardProps) => {
     const [imageError, setImageError] = useState(false);
     const [imgLoading, setImgLoading] = useState(true);
     const { addToFavorites, removeFromFavorites, isInFavorites } =

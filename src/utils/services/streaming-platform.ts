@@ -3,7 +3,6 @@ import {
   ProviderResponse,
   AvailabilityResponse,
   ContentResponse,
-  ProviderContentItem,
 } from "@/utils/types/streaming-types";
 
 interface StreamingProvider {
@@ -255,7 +254,7 @@ class StreamingPlatformService {
 
   private normalizeProviderContent(
     rawData: ContentResponse,
-    provider: StreamingProvider
+    _provider: StreamingProvider
   ): Media[] {
     // Implementation would depend on each provider's response format
     // This is a simplified example

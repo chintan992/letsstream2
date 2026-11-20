@@ -12,11 +12,9 @@ export class RateLimiter {
   private static instances = new Map<string, RateLimiter>();
   private buckets = new Map<string, TokenBucket>();
   private config: RateLimitConfig;
-  private clientId: string;
 
   private constructor(capacity: number, refillRatePerSecond: number) {
     this.config = { capacity, refillRate: refillRatePerSecond };
-    this.clientId = crypto.randomUUID();
   }
 
   static getInstance(

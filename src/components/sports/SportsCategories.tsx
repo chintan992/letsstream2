@@ -1,4 +1,3 @@
-import React from "react";
 import { Sport } from "@/utils/sports-types";
 import { getSportIcon } from "@/utils/sport-icons";
 

@@ -6,7 +6,6 @@ import {
   type MediaPreferenceStats,
   type MediaPreferencesResponse,
   type PreferenceTimePeriod,
-  type ContentPreference,
 } from "@/utils/media-preferences";
 
 interface UseMediaPreferencesOptions {

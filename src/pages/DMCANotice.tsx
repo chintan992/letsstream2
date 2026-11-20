@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useScrollRestoration } from "@/hooks";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";

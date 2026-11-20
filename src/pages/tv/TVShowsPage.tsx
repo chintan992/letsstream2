@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { useScrollRestoration, usePageStatePersistence } from "@/hooks";
 import SEO from "@/components/SEO";
 import Navbar from "@/components/Navbar";
@@ -21,8 +20,6 @@ interface TVShowsPageState {
 }
 
 const TVShowsPage = () => {
-  const navigate = useNavigate();
-
   // Use page state persistence hook
   const [persistedState, setPersistedState] =
     usePageStatePersistence<TVShowsPageState>("tv-shows-page-state", {

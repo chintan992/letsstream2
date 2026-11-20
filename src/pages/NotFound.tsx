@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
-import { Film, Home, Tv2, Trophy, Compass } from "lucide-react";
+import { Film, Home, Tv2, Compass } from "lucide-react";
 
 const NotFound = () => {
   const location = useLocation();

@@ -6,7 +6,7 @@ import { backdropSizes } from "@/utils/api";
 import { getImageUrl } from "@/utils/services/tmdb";
 import { m, AnimatePresence } from "motion/react";
 import { useMediaPreferences } from "@/hooks/use-media-preferences";
-import { trackMediaPreference } from "@/lib/analytics";
+
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useWillChange } from "@/hooks/useWillChange";
 import { HeroContent } from "./hero/HeroContent";
@@ -61,8 +61,7 @@ const Hero = ({ media, className = "" }: HeroProps) => {
     }
   );
 
-  const { currentIndex, isLoaded, touchStart, touchEnd, isAutoRotating } =
-    state;
+  const { currentIndex, touchStart, touchEnd, isAutoRotating } = state;
 
   const navigate = useNavigate();
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -80,7 +79,6 @@ const Hero = ({ media, className = "" }: HeroProps) => {
   const {
     setWillChange: setActiveIndicatorWillChange,
     removeWillChange: removeActiveIndicatorWillChange,
-    resetIdleTimeout: resetActiveIndicatorTimeout,
     setupInteractionHandler: setupProgressInteractionHandler,
   } = useWillChange(activeProgressRef, "transform, opacity", {
     animationName: "paginationPulse",
@@ -294,18 +292,6 @@ const Hero = ({ media, className = "" }: HeroProps) => {
     removeActiveIndicatorWillChange,
     setupProgressInteractionHandler,
   ]);
-
-  useEffect(() => {
-    const node = carouselRef.current;
-    if (!node) return;
-
-    const handleTouchMove = (e: TouchEvent) => {};
-
-    node.addEventListener("touchmove", handleTouchMove, { passive: true });
-    return () => {
-      node.removeEventListener("touchmove", handleTouchMove);
-    };
-  }, [touchStart]);
 
   const title = featuredMedia?.title || featuredMedia?.name || "Untitled";
   const releaseDate =

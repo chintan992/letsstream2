@@ -9,8 +9,6 @@ import {
   TMDBImagesResponse,
 } from "../types/tmdb";
 import { formatMediaResult } from "./media";
-import { TMDB } from "../config/constants";
-
 export async function getPopularMovies(page = 1): Promise<Media[]> {
   const response = await tmdb.get<{ results: TMDBMovieResult[] }>(
     "/movie/popular",

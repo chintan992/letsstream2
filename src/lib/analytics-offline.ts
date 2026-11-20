@@ -1,6 +1,6 @@
 // This file handles offline analytics events and syncs them when online
 import { getAnalyticsInstance } from "./firebase";
-import { Analytics, AnalyticsCallOptions, logEvent } from "firebase/analytics";
+import { Analytics, logEvent } from "firebase/analytics";
 import { AnalyticsEvent } from "./analytics";
 
 const OFFLINE_QUEUE_KEY = "offline_analytics_queue";

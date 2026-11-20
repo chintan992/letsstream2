@@ -1,10 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Theme,
-  ThemeContextType,
-  getStoredTheme,
-  applyTheme,
-} from "./theme-utils";
+import { Theme, getStoredTheme, applyTheme } from "./theme-utils";
 import { ThemeContext } from "./theme-context";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

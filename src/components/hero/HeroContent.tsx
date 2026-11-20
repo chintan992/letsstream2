@@ -1,4 +1,3 @@
-import React from "react";
 import { motion } from "motion/react";
 import { Play, Info, Calendar, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";

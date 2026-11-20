@@ -1,9 +1,8 @@
-import React from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { tabIcons } from "@/utils/sport-icons";
 import SportMatchGrid from "@/components/SportMatchGrid";
-import EmptyState from "@/components/EmptyState";
+
 import { APIMatch, Sport } from "@/utils/sports-types";
 
 interface SportsTabsProps {

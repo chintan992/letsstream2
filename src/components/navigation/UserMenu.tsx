@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { UserCircle, LogOut, Settings, User, History } from "lucide-react";
 import { Button } from "@/components/ui/button";

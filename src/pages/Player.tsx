@@ -23,7 +23,7 @@ import EpisodeNavigation from "@/components/player/EpisodeNavigation";
 import EpisodeSidebar from "@/components/player/EpisodeSidebar";
 import MediaActions from "@/components/player/MediaActions";
 import { useMediaPlayer } from "@/hooks/use-media-player";
-import { useAuth } from "@/hooks";
+
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -68,7 +68,6 @@ const Player = () => {
     episodes,
     currentEpisodeIndex,
     isLoading,
-    isPlayerLoaded,
     iframeUrl,
     selectedSource,
     isFavorite,

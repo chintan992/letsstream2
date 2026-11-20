@@ -1,4 +1,3 @@
-import React from "react";
 import { cn } from "@/lib/utils";
 import { APIMatch } from "@/utils/sports-types";
 import SportMatchCard from "./SportMatchCard";
@@ -9,7 +8,6 @@ import { m, Variants } from "motion/react";
 interface SportMatchGridProps {
   matches: APIMatch[];
   title?: string;
-  emptyMessage?: string;
   isLoading?: boolean;
   emptyType?:
     "search" | "no-matches" | "no-popular" | "no-live" | "no-favorites";
@@ -24,7 +22,6 @@ interface SportMatchGridProps {
 const SportMatchGrid = ({
   matches,
   title,
-  emptyMessage = "No matches found.",
   isLoading = false,
   emptyType = "no-matches",
   searchQuery,

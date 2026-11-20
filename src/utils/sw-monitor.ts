@@ -1,9 +1,3 @@
-interface NetworkMetrics {
-  successes: number;
-  failures: number;
-  timeouts: number;
-}
-
 interface ServiceWorkerDebugMessage {
   type: string;
   clientId: string;

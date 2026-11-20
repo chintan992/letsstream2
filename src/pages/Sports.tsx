@@ -1,4 +1,4 @@
-import React, { useReducer, useEffect, useMemo, useRef } from "react";
+import { useReducer, useEffect, useMemo, useRef } from "react";
 import { useScrollRestoration, usePageStatePersistence } from "@/hooks";
 import SEO from "@/components/SEO";
 import { useQuery } from "@tanstack/react-query";

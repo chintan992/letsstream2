@@ -1,9 +1,5 @@
-import React from "react";
-import {
-  triggerHapticFeedback,
-  triggerSuccessHaptic,
-} from "@/utils/haptic-feedback";
-import { CircleDot, Circle } from "lucide-react";
+import { triggerSuccessHaptic } from "@/utils/haptic-feedback";
+import { CircleDot } from "lucide-react";
 import { useUserPreferences } from "@/hooks/user-preferences";
 import { Button } from "./ui/button";
 

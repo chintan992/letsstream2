@@ -1,8 +1,5 @@
 import { Check } from "lucide-react";
-import {
-  triggerHapticFeedback,
-  triggerSuccessHaptic,
-} from "@/utils/haptic-feedback";
+import { triggerSuccessHaptic } from "@/utils/haptic-feedback";
 import { m } from "motion/react";
 import { cn } from "@/lib/utils";
 import { VideoSource } from "@/utils/types";

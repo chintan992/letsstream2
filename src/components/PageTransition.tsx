@@ -1,6 +1,6 @@
 import { m } from "motion/react";
 import type { Variants } from "motion/react";
-import React, { ReactNode } from "react";
+import { ReactNode } from "react";
 
 interface PageTransitionProps {
   children: ReactNode;

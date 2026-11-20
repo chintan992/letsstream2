@@ -10,8 +10,8 @@ Legend **Status**: `fixed` = patched and verified · `open` = confirmed defect, 
 Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors / 7 warnings ·
 `vitest` 55/55 · `npm audit` 0 high/critical, 12 moderate (dev tooling only).
 
-Current state (44 findings): 36 fixed · 2 open (E20, E28) · 5 accepted (E15, E16, E21, E25, E26) ·
-1 blocked on the owner (E1).
+Current state (46 findings): 39 fixed · 1 open (E20) · 5 accepted (E15, E16, E21, E25, E26) ·
+1 closed by the owner rotating the leaked keys (E1).
 Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `prettier --check` clean ·
 `npm audit` 0 · `npm run build` ok.
 
@@ -48,7 +48,7 @@ Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `pret
 | E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design                             |
 | E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken                               |
 | E27 | data        | high     | fixed    | In-memory dedupe compared raw `media_id`, so `"1771"` and `1771` stayed duplicates                |
-| E28 | dead code   | low      | open     | 116 unused locals/imports; `noUnusedLocals` is off so nothing flags them                          |
+| E28 | dead code   | low      | fixed    | 116 unused locals/imports removed; `noUnusedLocals` + lint rule now on                            |
 | E29 | data        | med      | fixed    | Restoring the same backup twice duplicated favourites/watchlist rows                              |
 | E30 | ux          | low      | fixed    | `ContentRow` accepted `isLoadingMore` but showed nothing; `MediaActions` ignored `onViewDetails`  |
 | E31 | a11y        | med      | fixed    | No skip-to-content link; keyboard users tabbed through the whole navbar                           |
@@ -65,6 +65,8 @@ Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `pret
 | E42 | security    | med      | fixed    | `window.open(url, "_blank")` left `window.opener` writable (reverse tabnabbing)                   |
 | E43 | robustness  | med      | fixed    | Corrupted `localStorage.searchHistory` crashed the search page during render                      |
 | E44 | correctness | med      | fixed    | Movies filters were treated as absent-on-URL, so genre/sort reset (and were wiped) on reload/back |
+| E45 | correctness | med      | fixed    | The media-preference period selector was accepted and ignored                                     |
+| E46 | a11y        | med      | fixed    | `/movie/:id` had no `<main>`, so the skip link target did not exist                               |
 
 ---
 

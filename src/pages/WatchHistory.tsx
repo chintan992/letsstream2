@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useScrollRestoration } from "@/hooks";
 import { Link } from "react-router-dom";
 import { m } from "motion/react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useWatchHistory } from "@/hooks/watch-history";
 import { useFavorites } from "@/hooks/favorites";
 import { useWatchlist } from "@/hooks/watchlist";
@@ -35,19 +35,11 @@ const WatchHistory = () => {
     loadMore,
   } = useWatchHistory();
 
-  const {
-    favorites,
-    deleteFavoriteItem,
-    deleteSelectedFavorites,
-    removeFromFavorites,
-  } = useFavorites();
+  const { favorites, deleteFavoriteItem, deleteSelectedFavorites } =
+    useFavorites();
 
-  const {
-    watchlist,
-    deleteWatchlistItem,
-    deleteSelectedWatchlist,
-    removeFromWatchlist,
-  } = useWatchlist();
+  const { watchlist, deleteWatchlistItem, deleteSelectedWatchlist } =
+    useWatchlist();
 
   const { userPreferences } = useUserPreferences();
   const { toast } = useToast();

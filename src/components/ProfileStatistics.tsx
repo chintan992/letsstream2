@@ -85,7 +85,7 @@ const ProfileStatistics: React.FC<ProfileStatisticsProps> = ({
             Favorite Genres
           </h4>
           <div className="flex flex-wrap gap-2">
-            {stats.favoriteGenres.map((genre, index) => (
+            {stats.favoriteGenres.map(genre => (
               <span
                 key={genre}
                 className="bg-accent/20 rounded-full px-3 py-1 text-xs text-accent"

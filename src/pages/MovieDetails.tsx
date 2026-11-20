@@ -11,11 +11,10 @@ import {
 } from "@/utils/api";
 import { MovieDetails, Media, CastMember, CrewMember } from "@/utils/types";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import Navbar from "@/components/Navbar";
 import ContentRow from "@/components/ContentRow";
-import ReviewSection from "@/components/ReviewSection";
-import { DownloadSection } from "@/components/DownloadSection";
+
 // Removed unused barrel imports; using separate, dedicated blocks (About/Cast/Images/Reviews)
 import MovieDetailsImagesBlock from "@/components/movie/MovieDetailsImagesBlock";
 import MovieDetailsReviewsBlock from "@/components/movie/MovieDetailsReviewsBlock";
@@ -23,11 +22,9 @@ import MovieDetailsAboutBlock from "@/components/movie/MovieDetailsAboutBlock";
 import MovieDetailsCastBlock from "@/components/movie/MovieDetailsCastBlock";
 import MovieDetailsShellExternal from "@/components/movie/MovieDetailsShell";
 import MovieDetailsDownloadsBlock from "@/components/movie/MovieDetailsDownloadsBlock";
-import { useWatchHistory } from "@/hooks/watch-history";
 import { useFavorites } from "@/hooks/favorites";
 import { useWatchlist } from "@/hooks/watchlist";
 import { useAuth } from "@/hooks";
-import { useHaptic } from "@/hooks/useHaptic";
 
 type TabType = "about" | "cast" | "reviews" | "downloads" | "images";
 
@@ -141,15 +138,11 @@ const MovieDetailsPage = () => {
   const [ui, uiDispatch] = useReducer(uiReducer, initialUiState);
   // Bumped by the error state's retry button to re-run the fetch effect.
   const [reloadKey, setReloadKey] = useState(0);
-  // Expose helpers for readability
-  const { addToWatchHistory } = useWatchHistory();
-
   const { addToFavorites, removeFromFavorites, isInFavorites } = useFavorites();
 
   const { addToWatchlist, removeFromWatchlist, isInWatchlist } = useWatchlist();
   // UI state for favorite/watchlist
   const navigate = useNavigate();
-  const { triggerHaptic } = useHaptic();
   const { user } = useAuth();
 
   // Tab-aware scroll restoration with hydration tracking
@@ -329,17 +322,23 @@ const MovieDetailsPage = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <main
+        id="main-content"
+        className="flex min-h-screen items-center justify-center bg-background"
+      >
         <div className="animate-pulse-slow font-medium text-white">
           Loading...
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error || !movie) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
+      <main
+        id="main-content"
+        className="flex min-h-screen flex-col items-center justify-center bg-background"
+      >
         <SEO
           title={error ? "Movie unavailable" : "Movie Not Found"}
           description={
@@ -362,7 +361,7 @@ const MovieDetailsPage = () => {
             Return to Home
           </Button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -414,7 +413,7 @@ const MovieDetailsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <main id="main-content" className="min-h-screen bg-background">
       <SEO
         title={movie.title}
         description={movie.overview}
@@ -469,7 +468,7 @@ const MovieDetailsPage = () => {
       {recommendations.length > 0 && (
         <ContentRow title="More Like This" media={recommendations} />
       )}
-    </div>
+    </main>
   );
 };
 

@@ -1,10 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import SEO from "@/components/SEO";
-import {
-  triggerHapticFeedback,
-  triggerSuccessHaptic,
-} from "@/utils/haptic-feedback";
+import { triggerHapticFeedback } from "@/utils/haptic-feedback";
 import { trackEvent } from "@/lib/analytics";
 import { searchMedia } from "@/utils/api";
 import { Media } from "@/utils/types";
@@ -105,7 +102,6 @@ const Search = () => {
 
   // Apply scroll restoration only after hydration
   useScrollRestoration({ enabled: isHydrated });
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [mediaSuggestions, setMediaSuggestions] = useState<Media[]>([]);
   const [searchHistory, setSearchHistory] = useState<string[]>(() => {
     try {
@@ -127,15 +123,6 @@ const Search = () => {
       return [];
     }
   });
-
-  // Debounce search term for suggestions
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchTerm(query);
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query]);
 
   // Generate suggestions
   const generateSuggestions = useCallback(

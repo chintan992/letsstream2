@@ -7,7 +7,7 @@ import {
   useRef,
   ReactNode,
 } from "react";
-import { trackEvent } from "@/lib/analytics";
+
 import { useAuth } from "@/hooks";
 import { useUserPreferences } from "@/hooks/user-preferences";
 import {
@@ -54,7 +54,6 @@ import { RateLimiter } from "@/utils/rate-limiter";
 const LOCAL_STORAGE_HISTORY_KEY = "fdf_watch_history";
 const ITEMS_PER_PAGE = 20;
 const MAX_LOCAL_HISTORY = 50;
-const DEBOUNCE_WINDOW = 300000; // 5 minutes
 const SIGNIFICANT_PROGRESS = 60; // 60 seconds
 const MINIMUM_UPDATE_INTERVAL = 30000; // 30 seconds
 const lastUpdateTimestamps = new Map<string, number>();
@@ -734,7 +733,7 @@ export function WatchHistoryProvider({ children }: { children: ReactNode }) {
         });
 
         // For each group of episodes, consolidate into a single entry
-        for (const [mediaId, episodes] of groupedEpisodes) {
+        for (const [, episodes] of groupedEpisodes) {
           if (episodes.length <= 1) continue; // No need to consolidate if only one episode
 
           // Find most recent episode to use as base for consolidated entry

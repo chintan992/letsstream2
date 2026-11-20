@@ -41,6 +41,32 @@ export interface MediaPreferencesResponse {
   };
 }
 
+const PERIOD_DAYS: Record<Exclude<PreferenceTimePeriod, "all">, number> = {
+  week: 7,
+  month: 30,
+  year: 365,
+};
+
+/** Epoch-ms cutoff for a period, or `null` when it covers everything. */
+export function periodCutoff(period: PreferenceTimePeriod): number | null {
+  if (period === "all") return null;
+  return Date.now() - PERIOD_DAYS[period] * 86_400_000;
+}
+
+/**
+ * Entries without a parseable `created_at` are kept: dropping them would make
+ * the "week" view silently ignore records the other views count.
+ */
+export function isWithinPeriod(
+  createdAt: unknown,
+  cutoff: number | null
+): boolean {
+  if (cutoff === null) return true;
+  if (typeof createdAt !== "string") return true;
+  const time = Date.parse(createdAt);
+  return Number.isNaN(time) || time >= cutoff;
+}
+
 export async function analyzeUserPreferences(
   userId: string,
   period: PreferenceTimePeriod = "all"
@@ -62,6 +88,10 @@ export async function analyzeUserPreferences(
     },
   };
 
+  // The hook refetches when the time-range selector changes, so the period
+  // has to actually filter: previously it was accepted and ignored.
+  const cutoff = periodCutoff(period);
+
   try {
     // Get favorites
     const favoritesRef = collection(db, "favorites");
@@ -70,6 +100,7 @@ export async function analyzeUserPreferences(
 
     favoritesSnapshot.forEach(doc => {
       const item = doc.data();
+      if (!isWithinPeriod(item.created_at, cutoff)) return;
       if (item.media_type === "movie") {
         stats.movies.favorited++;
       } else if (item.media_type === "tv") {
@@ -89,6 +120,7 @@ export async function analyzeUserPreferences(
 
     historySnapshot.forEach(doc => {
       const item = doc.data();
+      if (!isWithinPeriod(item.created_at, cutoff)) return;
       if (item.media_type === "movie") {
         stats.movies.watched++;
         if (item.watch_position / item.duration >= 0.9) {
@@ -122,19 +154,29 @@ export async function analyzeUserPreferences(
   }
 }
 
-function calculatePreferenceScore(
+export function calculatePreferenceScore(
   stats: MediaPreferenceStats
 ): ContentPreference {
+  // With no data both scores would be 0/0 = NaN, and the comparison below
+  // would quietly report "tv" for a brand-new account.
+  if (stats.movies.total <= 0 && stats.tv.total <= 0) return "balanced";
+
   // Calculate preference scores
   const movieScore =
-    (stats.movies.favorited * 2 + // Favorites are weighted more heavily
-      stats.movies.completed * 1.5 + // Completed views are also important
-      stats.movies.watched * 1) / // Regular views have base weight
-    stats.movies.total;
+    stats.movies.total > 0
+      ? (stats.movies.favorited * 2 + // Favorites are weighted more heavily
+          stats.movies.completed * 1.5 + // Completed views are also important
+          stats.movies.watched * 1) / // Regular views have base weight
+        stats.movies.total
+      : 0;
 
   const tvScore =
-    (stats.tv.favorited * 2 + stats.tv.completed * 1.5 + stats.tv.watched * 1) /
-    stats.tv.total;
+    stats.tv.total > 0
+      ? (stats.tv.favorited * 2 +
+          stats.tv.completed * 1.5 +
+          stats.tv.watched * 1) /
+        stats.tv.total
+      : 0;
 
   // Compare scores with a threshold for "balanced"
   const threshold = 0.2; // 20% difference threshold

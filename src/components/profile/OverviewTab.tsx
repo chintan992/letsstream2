@@ -1,14 +1,12 @@
 import React from "react";
 import { m } from "motion/react";
-import { TrendingUp, Clock, Star, Heart, Bookmark, Play } from "lucide-react";
+import { TrendingUp, Clock, Heart, Bookmark, Play } from "lucide-react";
 import { useProfileData } from "@/hooks/useProfileData";
-import { useWatchHistory } from "@/hooks/watch-history";
 import MediaGrid from "@/components/MediaGrid";
 
 const OverviewTab: React.FC = () => {
   const { watchHistoryMedia, favorites, watchlist, profileStats } =
     useProfileData();
-  const { hasMore, isLoading, loadMore } = useWatchHistory();
 
   // Get recent watch history (last 5 items) and convert to ExtendedMedia
   const recentWatchHistory = watchHistoryMedia.slice(0, 5).map(item => ({

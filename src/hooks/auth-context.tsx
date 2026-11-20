@@ -16,13 +16,9 @@ import {
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { AuthContext, AuthContextType } from "@/contexts/auth";
+import { AuthContext } from "@/contexts/auth";
 
-import {
-  getAuthErrorConfig,
-  formatAuthError,
-  isNetworkError,
-} from "@/utils/auth-errors";
+import { formatAuthError, isNetworkError } from "@/utils/auth-errors";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -127,14 +123,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUp = async (email: string, password: string) => {
-    let userCreated = false;
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
         email,
         password
       );
-      userCreated = true;
 
       // Send email verification with retry mechanism
       try {

@@ -179,7 +179,7 @@ const ContentRow = ({
                 animationDelay: `${index * 0.05}s`,
               }}
             >
-              <MediaCard media={item} featured={featured} />
+              <MediaCard media={item} />
             </div>
           ))}
         </div>

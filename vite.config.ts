@@ -163,7 +163,7 @@ export default defineConfig(({ mode }) => ({
                     }
                   },
                   handlerDidError: async ({
-                    request,
+                    request: _request,
                   }: {
                     request: Request;
                   }) => {
@@ -222,7 +222,7 @@ export default defineConfig(({ mode }) => ({
               plugins: [
                 {
                   handlerDidError: async ({
-                    request,
+                    request: _request,
                   }: {
                     request: Request;
                   }) => {

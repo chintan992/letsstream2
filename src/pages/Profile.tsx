@@ -1,11 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  lazy,
-  Suspense,
-} from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { useScrollRestoration } from "@/hooks";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -13,7 +6,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useProfileData } from "@/hooks/useProfileData";
-import { useProfileActions } from "@/hooks/useProfileActions";
+
 import ProfileHeader from "@/components/ProfileHeader";
 import SEO from "@/components/SEO";
 

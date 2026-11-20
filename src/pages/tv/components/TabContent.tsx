@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   getPopularTVShows,
   getTopRatedTVShows,
   getTrendingTVShows,
 } from "@/utils/api";
-import { Media, ensureExtendedMediaArray } from "@/utils/types";
+import { ensureExtendedMediaArray } from "@/utils/types";
 import MediaGrid from "@/components/MediaGrid";
 import { MediaGridSkeleton } from "@/components/MediaSkeleton";
 import ShowMoreButton from "./ShowMoreButton";

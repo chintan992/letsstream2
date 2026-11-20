@@ -1,4 +1,4 @@
-import React, { MutableRefObject } from "react";
+import { MutableRefObject } from "react";
 import { m } from "motion/react";
 import { Pause, Play, ChevronLeft, ChevronRight } from "lucide-react";
 import { triggerHapticFeedback } from "@/utils/haptic-feedback";

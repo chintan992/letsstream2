@@ -21,7 +21,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { generateId } from "@/utils/local-storage";
-import { Media } from "@/utils/types";
+
 import { useToast } from "@/components/ui/use-toast";
 
 const pendingWatchlistAdds = new Set<string>();

@@ -1,12 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ExternalLink,
-  Mail,
-  ChevronDown,
-  Heart,
-  Smartphone,
-} from "lucide-react";
+import { Mail, ChevronDown, Heart, Smartphone } from "lucide-react";
 import {
   GithubIcon,
   XIcon,

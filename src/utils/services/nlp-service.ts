@@ -1,4 +1,4 @@
-import { UserInteraction, UserPreference } from "@/contexts/types/user-profile";
+import { UserInteraction } from "@/contexts/types/user-profile";
 import { Media } from "@/utils/types";
 
 interface EntityExtraction {

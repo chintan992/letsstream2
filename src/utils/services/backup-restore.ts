@@ -5,8 +5,6 @@ import {
   getDocs,
   writeBatch,
   doc,
-  setDoc,
-  deleteDoc,
   QuerySnapshot,
   DocumentData,
 } from "firebase/firestore";

@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 import { useFavorites } from "@/hooks/favorites";
 import { useToast } from "@/hooks/use-toast";
 import MediaGrid from "@/components/MediaGrid";
-import { Media } from "@/utils/types";
-
 const FavoritesTab: React.FC = () => {
   const { favorites, removeFromFavorites, deleteSelectedFavorites } =
     useFavorites();

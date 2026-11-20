@@ -13,8 +13,6 @@ import {
   CastMember,
 } from "../types/tmdb";
 import { formatMediaResult } from "./media";
-import { TMDB } from "../config/constants";
-
 export async function getPopularTVShows(page = 1): Promise<Media[]> {
   const response = await tmdb.get<{ results: TMDBTVResult[] }>("/tv/popular", {
     params: { page },

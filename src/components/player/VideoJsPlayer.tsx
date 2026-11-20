@@ -114,7 +114,6 @@ const VideoJsPlayer = ({
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekIndicatorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [buffered, setBuffered] = useState(0);
-  const [isSeeking, setIsSeeking] = useState(false);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   // Get subtitles from the current link
@@ -770,11 +769,7 @@ const VideoJsPlayer = ({
                 break;
             }
           }}
-          onMouseDown={e => {
-            setIsSeeking(true);
-            handleProgressClick(e);
-          }}
-          onMouseUp={() => setIsSeeking(false)}
+          onMouseDown={handleProgressClick}
         >
           {/* Buffered */}
           <div

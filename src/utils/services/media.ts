@@ -1,7 +1,5 @@
 import { Media } from "../types";
 import { TMDBMovieResult, TMDBTVResult } from "../types/tmdb";
-import { getImageUrl } from "./tmdb";
-
 export function formatMediaResult(item: TMDBMovieResult | TMDBTVResult): Media {
   const mediaType = item.media_type || (item.title ? "movie" : "tv");
 

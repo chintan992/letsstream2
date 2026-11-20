@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useAuth } from "@/hooks";
 import { useWatchHistory } from "@/hooks/watch-history";
 import { useFavorites } from "@/hooks/favorites";
@@ -49,12 +49,8 @@ export const useProfileData = () => {
     );
     const totalWatched = watchHistory.length;
 
-    // Calculate favorite genres from watch history
+    // Genre weights are not tracked for history entries yet.
     const genreCount: Record<string, number> = {};
-    watchHistory.forEach(item => {
-      // This would need genre data from TMDB API in a real implementation
-      // For now, we'll use a placeholder
-    });
 
     const favoriteGenres = Object.entries(genreCount)
       .sort(([, a], [, b]) => b - a)

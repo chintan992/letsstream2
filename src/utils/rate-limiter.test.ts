@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
 import { RateLimiter } from "@/utils/rate-limiter";
 
 describe("RateLimiter", () => {

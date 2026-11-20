@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,6 @@ export function CreateBackupSection({ user }: { user: User }) {
   const [isCreatingBackup, setIsCreatingBackup] = useState(false);
   const [customFilename, setCustomFilename] = useState("");
   const [filenameSuggestions, setFilenameSuggestions] = useState<string[]>([]);
-  const [showFilenameOptions, setShowFilenameOptions] = useState(false);
 
   const handleCreateBackup = async () => {
     setIsCreatingBackup(true);
@@ -44,8 +43,6 @@ export function CreateBackupSection({ user }: { user: User }) {
         title: "Backup created successfully",
         description: `Backup file "${filename}" downloaded with ${backupData.data.watchHistory.length} items.`,
       });
-
-      setShowFilenameOptions(true);
     } catch (error) {
       console.error("Error creating backup:", error);
       toast({

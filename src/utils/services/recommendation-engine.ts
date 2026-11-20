@@ -309,7 +309,7 @@ class RecommendationEngine {
 
   private diversifyRecommendations(
     recommendations: Media[],
-    userProfile: UserProfile
+    _userProfile: UserProfile
   ): Media[] {
     // Ensure we don't recommend too many items from the same genre
     const genreCounts = new Map<number, number>();

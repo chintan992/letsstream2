@@ -1,8 +1,6 @@
 import {
-  Tv,
   Heart,
   Bookmark,
-  History,
   Play,
   Calendar,
   Star,
