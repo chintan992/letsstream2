@@ -14,34 +14,34 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 
 ## Findings
 
-| ID   | Area       | Sev      | Status   | Finding |
-| ---- | ---------- | -------- | -------- | ------- |
-| E1   | security   | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo |
-| E2   | deps       | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides |
-| E3   | ci         | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden |
-| E4   | pwa        | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests |
-| E5   | pwa        | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd |
-| E6   | pwa        | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed |
-| E7   | pwa        | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route |
-| E8   | security   | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host |
-| E9   | correctness| high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid |
-| E10  | correctness| med      | fixed    | `VideoSource` getters advertised async results the player cannot await |
-| E11  | correctness| low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous |
-| E12  | dead code  | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency |
-| E13  | correctness| low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`) |
-| E14  | robustness | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable |
-| E15  | perf       | low      | accepted | ~47 `console.log` calls ship to production |
-| E16  | data       | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id` |
-| E17  | correctness| low      | open     | `src/utils/supabase.ts` is a localStorage helper, not Supabase |
-| E18  | security   | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths |
-| E19  | a11y       | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player |
-| E20  | seo        | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card |
-| E21  | robustness | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort) |
-| E22  | seo        | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav |
-| E23  | a11y       | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip) |
-| E24  | a11y       | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls |
-| E25  | security   | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design |
-| E26  | perf       | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken |
+| ID  | Area        | Sev      | Status   | Finding                                                                           |
+| --- | ----------- | -------- | -------- | --------------------------------------------------------------------------------- |
+| E1  | security    | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo             |
+| E2  | deps        | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides  |
+| E3  | ci          | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden              |
+| E4  | pwa         | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests                       |
+| E5  | pwa         | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd                          |
+| E6  | pwa         | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed            |
+| E7  | pwa         | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route           |
+| E8  | security    | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host                   |
+| E9  | correctness | high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid        |
+| E10 | correctness | med      | fixed    | `VideoSource` getters advertised async results the player cannot await            |
+| E11 | correctness | low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous                   |
+| E12 | dead code   | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency                 |
+| E13 | correctness | low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`)                                       |
+| E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable    |
+| E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                        |
+| E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`        |
+| E17 | correctness | low      | open     | `src/utils/supabase.ts` is a localStorage helper, not Supabase                    |
+| E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths             |
+| E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player        |
+| E20 | seo         | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card                               |
+| E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort) |
+| E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav   |
+| E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)          |
+| E24 | a11y        | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls       |
+| E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design             |
+| E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken               |
 
 ---
 
@@ -55,27 +55,27 @@ Fix: `"tsc": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --n
 
 Enabling it surfaced **34 app errors + 5 node errors**. All fixed:
 
-| File                                     | Error                                                              | Fix |
-| ---------------------------------------- | ------------------------------------------------------------------ | --- |
-| `components/movie/MovieImages.tsx`       | `Cannot find name 'index'`                                          | map callback now takes `(image, index)` — **was a runtime ReferenceError** on the images tab |
-| `components/hero/HeroControls.tsx`       | callback ref returned the assignment value                          | block body |
-| `components/PageTransition.tsx`, `navigation/MobileMenu.tsx` | `ease: "easeInOut"` widened to `string` vs `Variants`  | annotated `Variants` |
-| `utils/types.ts`                         | `MovieDetails`/`TVDetails` missing `vote_count`, `created_by`, `origin_country` | added (optional) |
-| `utils/types/tv.ts`                      | `created_by` required although `getTVDetails` never sets it         | optional + exported `Creator` |
-| `utils/types/tmdb.ts`                    | `TMDBImagesResponse` missing `logos`; `TMDBImage` missing `iso_639_1`/`vote_count` | added |
-| `utils/services/{movies,tv}.ts`          | image fallbacks missing `logos`                                     | added |
-| `hooks/use-tv-details.tsx`               | local `Creator`/`Images` types drifted from the canonical ones      | now imports shared types |
-| `components/tv/TVShowCreators.tsx`       | local `Creator` required `profile_path`/`job`                       | matches shared `Creator` |
-| `pages/Sports.tsx`                       | reducer state widened `sortOrder` to `string`                       | initial state `as SportsState` |
-| `pages/Player.tsx`                       | `iframeUrl` could be `Promise<…>`                                   | see E10 |
-| `hooks/usePageStatePersistence.ts`       | `SetStateAction` union not callable                                 | cast the function branch |
-| `utils/add-haptic-to-buttons.tsx`        | React 19 `element.props` is `unknown`                               | typed props interface + `ReactElement<Props>` |
-| `utils/api.ts`                           | duplicate `CrewMember` star export                                  | explicit `MovieDetails` re-export |
-| `utils/services/backup-restore.ts`       | read `data.data` off a value narrowed to `object`                   | use the already-narrowed `innerData` |
-| `functions/_lib/simkl-token.ts`          | `ExecutionContext` not in scope                                     | dropped the unused parameter |
-| `scripts/vite-simkl-plugin.ts`           | `Uint8Array` not assignable to `RequestInit.body`                   | documented cast to `BodyInit` |
-| `workbox.d.ts`                           | imported but "not a module"                                         | `export {}` + import for augmentations |
-| `vite.config.ts`                         | `emitFile` on untyped plugin; removed `disableDevLogs` option       | `: Plugin`, option dropped |
+| File                                                         | Error                                                                              | Fix                                                                                          |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `components/movie/MovieImages.tsx`                           | `Cannot find name 'index'`                                                         | map callback now takes `(image, index)` — **was a runtime ReferenceError** on the images tab |
+| `components/hero/HeroControls.tsx`                           | callback ref returned the assignment value                                         | block body                                                                                   |
+| `components/PageTransition.tsx`, `navigation/MobileMenu.tsx` | `ease: "easeInOut"` widened to `string` vs `Variants`                              | annotated `Variants`                                                                         |
+| `utils/types.ts`                                             | `MovieDetails`/`TVDetails` missing `vote_count`, `created_by`, `origin_country`    | added (optional)                                                                             |
+| `utils/types/tv.ts`                                          | `created_by` required although `getTVDetails` never sets it                        | optional + exported `Creator`                                                                |
+| `utils/types/tmdb.ts`                                        | `TMDBImagesResponse` missing `logos`; `TMDBImage` missing `iso_639_1`/`vote_count` | added                                                                                        |
+| `utils/services/{movies,tv}.ts`                              | image fallbacks missing `logos`                                                    | added                                                                                        |
+| `hooks/use-tv-details.tsx`                                   | local `Creator`/`Images` types drifted from the canonical ones                     | now imports shared types                                                                     |
+| `components/tv/TVShowCreators.tsx`                           | local `Creator` required `profile_path`/`job`                                      | matches shared `Creator`                                                                     |
+| `pages/Sports.tsx`                                           | reducer state widened `sortOrder` to `string`                                      | initial state `as SportsState`                                                               |
+| `pages/Player.tsx`                                           | `iframeUrl` could be `Promise<…>`                                                  | see E10                                                                                      |
+| `hooks/usePageStatePersistence.ts`                           | `SetStateAction` union not callable                                                | cast the function branch                                                                     |
+| `utils/add-haptic-to-buttons.tsx`                            | React 19 `element.props` is `unknown`                                              | typed props interface + `ReactElement<Props>`                                                |
+| `utils/api.ts`                                               | duplicate `CrewMember` star export                                                 | explicit `MovieDetails` re-export                                                            |
+| `utils/services/backup-restore.ts`                           | read `data.data` off a value narrowed to `object`                                  | use the already-narrowed `innerData`                                                         |
+| `functions/_lib/simkl-token.ts`                              | `ExecutionContext` not in scope                                                    | dropped the unused parameter                                                                 |
+| `scripts/vite-simkl-plugin.ts`                               | `Uint8Array` not assignable to `RequestInit.body`                                  | documented cast to `BodyInit`                                                                |
+| `workbox.d.ts`                                               | imported but "not a module"                                                        | `export {}` + import for augmentations                                                       |
+| `vite.config.ts`                                             | `emitFile` on untyped plugin; removed `disableDevLogs` option                      | `: Plugin`, option dropped                                                                   |
 
 Verification: `npm run tsc` → exit 0 (both projects) · `eslint .` 0 errors · `npm run build` completes.
 
@@ -108,12 +108,12 @@ third-party players; a wrong allowlist breaks sign-in/playback, so it needs a te
 `.env` was committed to the **public** repo `chintan992/letsstream2` (added in early history, removed in
 `d8a3266`). It is still readable in history:
 
-| Variable                | Class                    | Action |
-| ----------------------- | ------------------------ | ------ |
-| `VITE_GEMINI_API_KEY`   | **billable secret**      | rotate/revoke in Google AI Studio; the feature was removed but the key is public |
-| `VITE_TMDB_API_KEY`     | API key (v3)             | rotate in TMDB account; also ships in the client bundle by design |
-| `VITE_FIREBASE_API_KEY` | public by design         | no rotation; protected by rules + HTTP-referrer allowlist |
-| `VITE_CUSTOM_API_URL`   | endpoint, not a secret   | none |
+| Variable                | Class                  | Action                                                                           |
+| ----------------------- | ---------------------- | -------------------------------------------------------------------------------- |
+| `VITE_GEMINI_API_KEY`   | **billable secret**    | rotate/revoke in Google AI Studio; the feature was removed but the key is public |
+| `VITE_TMDB_API_KEY`     | API key (v3)           | rotate in TMDB account; also ships in the client bundle by design                |
+| `VITE_FIREBASE_API_KEY` | public by design       | no rotation; protected by rules + HTTP-referrer allowlist                        |
+| `VITE_CUSTOM_API_URL`   | endpoint, not a secret | none                                                                             |
 
 History rewriting (`git filter-repo`) is a destructive, force-push operation, so it is left to the owner.
 Rotating the Gemini key is sufficient to neutralise the leak; purging history only stops re-discovery.
@@ -183,7 +183,30 @@ contenteditable regions, and ignores modifier-key combos.
 - `npm audit` → **0 vulnerabilities**. `eslint`, `vitest` and `npm run build` all still pass, so the
   overrides did not break the toolchain.
 
-## Pass 7 — Bundle secrets (E25)
+## Pass 7 — Watch-history identity (E27)
+
+`utils/watch-history-utils.ts` deduplicated on `` `${media_type}-${media_id}` `` and compared ids with
+`!==`. SIMKL wrote `media_id` as a quoted string, so `"1771"` and `1771` produced two keys and two cards.
+`lib/watch-history-dedupe.ts` (Pass 0 work) cleans Firestore, but nothing stopped the in-memory merge from
+recreating the duplicate. Both now normalise through a `mediaKey(type, id)` helper that stringifies the
+id; 6 unit tests added in `utils/watch-history-utils.test.ts` (merge, recency, distinct media, invalid
+dates, and the numeric-string case for both helpers).
+
+## Pass 8 — Dead props hiding missing UI (E30)
+
+Enabling `noUnusedLocals` over the now-real type project surfaced 116 unused symbols. Most are cosmetic
+(`import React` under the automatic JSX runtime, unused icons), but two were functional:
+
+- `ContentRow` took `isLoadingMore` and rendered nothing, so infinite scroll gave no feedback. It now
+  renders a spinner with `role="status"`. The unused `onLoadMore` prop was removed (no call sites).
+- `MediaActions` took `onViewDetails` and `mediaType` and never rendered a details action. It now renders
+  an `aria-label="View details"` button wired to `onViewDetails`; the unused `mediaType` prop was dropped.
+  Verified at 390px and 1440px: the header still fits, and the button navigates to `/movie/550`.
+
+The remaining unused imports are logged as E28 rather than mass-edited, because they have no runtime
+effect and touching ~40 files would bury the behavioural fixes.
+
+## Pass 9 — Bundle secrets (E25)
 
 Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
 rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.
@@ -193,21 +216,21 @@ The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
 
 ## Verification log
 
-| Change                    | Check                                                        | Result |
-| ------------------------- | ------------------------------------------------------------ | ------ |
-| Type gate                 | `npm run tsc`                                                | exit 0, both projects |
-| App types                 | `tsc -p tsconfig.app.json --noEmit`                          | 0 errors (was 34) |
-| Node types                | `tsc -p tsconfig.node.json --noEmit`                         | 0 errors (was 5) |
-| Lint                      | `eslint .`                                                   | 0 errors, 7 pre-existing warnings |
-| Build                     | `npm run build`                                              | completes; SEO injected for 13 routes |
-| Manifest                  | `grep 'rel="manifest"' dist/index.html`                      | exactly one, `/manifest.json` |
-| PWA assets                | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}`  | all present |
-| Mojibake                  | `grep -rn "â€\|Â·\|â†" src/`                                 | 0 (was 1) |
-| Dead dependency           | `grep developer-tools package.json`                          | none |
-| SEO uniqueness            | Playwright: count canonical/description/title per route      | 1 each (was 2) |
-| SEO after SPA nav         | click Home → Movies, read canonical                          | `…/movie` (was `…/`) |
-| Nested interactives       | Playwright: `a button, a a, button button`                   | /movie 0 (was 20), / 0 (was 380) |
-| Card interactions         | poster / Play / favourite clicks                             | details / player / stays put |
-| Labels & landmarks        | Playwright sweep of 6 routes                                 | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere |
-| Dependencies              | `npm audit`                                                  | 0 vulnerabilities (was 12 moderate) |
-| Bundle secrets            | grep `dist/` for Gemini key + SIMKL secret                   | neither present |
+| Change              | Check                                                       | Result                                                     |
+| ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Type gate           | `npm run tsc`                                               | exit 0, both projects                                      |
+| App types           | `tsc -p tsconfig.app.json --noEmit`                         | 0 errors (was 34)                                          |
+| Node types          | `tsc -p tsconfig.node.json --noEmit`                        | 0 errors (was 5)                                           |
+| Lint                | `eslint .`                                                  | 0 errors, 7 pre-existing warnings                          |
+| Build               | `npm run build`                                             | completes; SEO injected for 13 routes                      |
+| Manifest            | `grep 'rel="manifest"' dist/index.html`                     | exactly one, `/manifest.json`                              |
+| PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}` | all present                                                |
+| Mojibake            | `grep -rn "â€\|Â·\|â†" src/`                                | 0 (was 1)                                                  |
+| Dead dependency     | `grep developer-tools package.json`                         | none                                                       |
+| SEO uniqueness      | Playwright: count canonical/description/title per route     | 1 each (was 2)                                             |
+| SEO after SPA nav   | click Home → Movies, read canonical                         | `…/movie` (was `…/`)                                       |
+| Nested interactives | Playwright: `a button, a a, button button`                  | /movie 0 (was 20), / 0 (was 380)                           |
+| Card interactions   | poster / Play / favourite clicks                            | details / player / stays put                               |
+| Labels & landmarks  | Playwright sweep of 6 routes                                | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere |
+| Dependencies        | `npm audit`                                                 | 0 vulnerabilities (was 12 moderate)                        |
+| Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                  | neither present                                            |

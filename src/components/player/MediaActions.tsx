@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Heart, Bookmark, ArrowLeft, Star, Calendar } from "lucide-react";
+import { Heart, Bookmark, ArrowLeft, Star, Calendar, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { m } from "motion/react";
 
@@ -23,7 +23,6 @@ interface MediaActionsProps {
   subtitle?: string;
   year?: string | number;
   rating?: number;
-  mediaType?: "movie" | "tv";
   isLoading?: boolean;
 }
 
@@ -38,7 +37,6 @@ const MediaActions = ({
   subtitle,
   year,
   rating,
-  mediaType,
   isLoading = false,
 }: MediaActionsProps) => {
   return (
@@ -98,6 +96,16 @@ const MediaActions = ({
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
         >
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 rounded-full text-white/70 transition-all duration-300 hover:bg-white/10 hover:text-white"
+            onClick={onViewDetails}
+            aria-label="View details"
+          >
+            <Info className="h-5 w-5" />
+          </Button>
+
           <Button
             variant="ghost"
             size="icon"

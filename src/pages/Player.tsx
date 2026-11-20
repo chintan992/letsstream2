@@ -226,7 +226,6 @@ const Player = () => {
               : (mediaDetails as TVDetails)?.first_air_date?.substring(0, 4)
           }
           rating={mediaDetails?.vote_average}
-          mediaType={mediaType}
           isLoading={isLoading}
         />
 

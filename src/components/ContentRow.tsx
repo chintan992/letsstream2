@@ -11,7 +11,6 @@ interface ContentRowProps {
   title: string;
   media: Media[];
   featured?: boolean;
-  onLoadMore?: () => void;
   isLoadingMore?: boolean;
   loadMoreRef?: React.RefObject<HTMLDivElement>;
   rowId?: string; // Optional unique identifier for the row to ensure unique storage keys
@@ -21,7 +20,6 @@ const ContentRow = ({
   title,
   media,
   featured = false,
-  onLoadMore,
   isLoadingMore,
   loadMoreRef,
   rowId,
@@ -188,6 +186,18 @@ const ContentRow = ({
         {/* Infinite Scroll Trigger Only (no button) */}
         {loadMoreRef && (
           <div ref={loadMoreRef} className={styles.loadMoreTrigger} />
+        )}
+        {/* The scroll trigger is a 16px sentinel, so it gave no feedback while
+            the next page was in flight. */}
+        {isLoadingMore && (
+          <div
+            className="mt-2 flex justify-center py-2"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
+            <span className="sr-only">Loading more titles</span>
+          </div>
         )}
         {/* Right scroll button */}
         {showRightArrow && (

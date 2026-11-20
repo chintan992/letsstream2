@@ -1,6 +1,14 @@
 import { WatchHistoryItem } from "@/contexts/types/watch-history";
 
 /**
+ * Normalises the media id for comparison. SIMKL used to write quoted ids
+ * (`"1771"`) while the rest of the app writes numbers, and `"1771" !== 1771`
+ * produced duplicate rows for the same title.
+ */
+const mediaKey = (mediaType: string, mediaId: unknown): string =>
+  `${mediaType}-${String(mediaId)}`;
+
+/**
  * Deduplicates watch history items by merging duplicates
  * For TV shows, consolidates all episodes under a single entry with episode tracking
  */
@@ -25,7 +33,7 @@ export const deduplicateWatchHistory = (
 
   validItems.forEach(item => {
     // Create a unique key based on media type and id only (no season/episode for TV shows)
-    const key = `${item.media_type}-${item.media_id}`;
+    const key = mediaKey(item.media_type, item.media_id);
 
     if (item.media_type === "tv") {
       // For TV shows, consolidate episodes
@@ -133,17 +141,14 @@ const isSameMedia = (
   // Different media types or IDs means different media
   if (
     item1.media_type !== item2.media_type ||
-    item1.media_id !== item2.media_id
+    mediaKey(item1.media_type, item1.media_id) !==
+      mediaKey(item2.media_type, item2.media_id)
   ) {
     return false;
   }
 
-  // For TV shows, they're the same if media_type and media_id match (ignore season/episode)
-  if (item1.media_type === "tv") {
-    return true;
-  }
-
-  // For movies, they're the same if media_id and media_type match
+  // Same media type and normalised id is enough for both movies and TV shows
+  // (TV shows ignore season/episode at the entry level).
   return true;
 };
 
