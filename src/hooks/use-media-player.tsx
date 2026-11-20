@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { MovieDetails, TVDetails } from "@/utils/types";
 import { useWatchHistory } from "@/hooks/watch-history";
@@ -70,7 +70,7 @@ export const useMediaPlayer = (
   const [isPlayerLoaded, setIsPlayerLoaded] = useState(false);
   const watchHistoryRecorded = useRef<string | null>(null);
 
-  const { addToWatchHistory } = useWatchHistory();
+  const { addToWatchHistory, updateWatchPosition } = useWatchHistory();
 
   const { addToFavorites, removeFromFavorites, isInFavorites } = useFavorites();
 
@@ -150,6 +150,27 @@ export const useMediaPlayer = (
     addToWatchHistory,
     routeKey,
   ]);
+
+  // Persists playback position while the video plays. The watch-history layer
+  // throttles writes (30s per media), so this is safe to call on every
+  // `timeupdate`; without it, progress stayed at the 0 recorded on load.
+  const handleProgress = useCallback(
+    (position: number, _duration: number) => {
+      if (!user || !id) return;
+      const mediaId = parseInt(id, 10);
+      if (isNaN(mediaId) || !isFinite(position) || position <= 0) return;
+
+      void updateWatchPosition(
+        mediaId,
+        mediaType,
+        position,
+        season ? parseInt(season, 10) : undefined,
+        episode ? parseInt(episode, 10) : undefined,
+        selectedSource
+      );
+    },
+    [user, id, mediaType, season, episode, selectedSource, updateWatchPosition]
+  );
 
   const handleSourceChange = (sourceKey: string) => {
     setSelectedSource(sourceKey);
@@ -262,6 +283,7 @@ export const useMediaPlayer = (
     handlePlayerLoaded,
     handlePlayerError,
     goBack: () => navigate(-1),
+    handleProgress,
     // StreamFlix API source state
     isApiSource,
     streamLinks,

@@ -28,6 +28,10 @@ interface VideoPlayerProps {
   streamLinks?: LabeledStreamLink[];
   apiLoading?: boolean;
   apiError?: string | null;
+  /** Seconds to resume from (Continue Watching). */
+  startTime?: number;
+  /** Reports playback position so watch progress can be persisted. */
+  onProgress?: (position: number, duration: number) => void;
 }
 
 const VideoPlayerComponent = ({
@@ -41,6 +45,8 @@ const VideoPlayerComponent = ({
   streamLinks = EMPTY_STREAM_LINKS,
   apiLoading = false,
   apiError = null,
+  startTime = 0,
+  onProgress,
 }: VideoPlayerProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -108,6 +114,8 @@ const VideoPlayerComponent = ({
             onError={onError}
             isLoading={apiLoading}
             apiError={apiError}
+            startTime={startTime}
+            onProgress={onProgress}
           />
         </Suspense>
       </div>
@@ -194,7 +202,9 @@ const VideoPlayer = memo(VideoPlayerComponent, (prevProps, nextProps) => {
     prevProps.isApiSource === nextProps.isApiSource &&
     prevProps.streamLinks === nextProps.streamLinks &&
     prevProps.apiLoading === nextProps.apiLoading &&
-    prevProps.apiError === nextProps.apiError
+    prevProps.apiError === nextProps.apiError &&
+    prevProps.startTime === nextProps.startTime &&
+    prevProps.onProgress === nextProps.onProgress
   );
 });
 

@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { ChevronUp } from "lucide-react";
 import { MovieDetails, TVDetails } from "@/utils/types";
 import { m } from "motion/react";
@@ -53,6 +53,14 @@ const Player = () => {
   const [isEpisodeSidebarOpen, setIsEpisodeSidebarOpen] = useState(false);
   const isMobile = useIsMobile();
 
+  // Continue Watching links here with `?t=<seconds>`; clamp to something
+  // sane so a hand-edited URL cannot seek into nonsense.
+  const [searchParams] = useSearchParams();
+  const resumeAt = (() => {
+    const raw = Number(searchParams.get("t"));
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  })();
+
   const {
     title,
     mediaType,
@@ -77,6 +85,7 @@ const Player = () => {
     handlePlayerLoaded,
     handlePlayerError,
     goBack,
+    handleProgress,
     // StreamFlix API source state
     isApiSource,
     streamLinks,
@@ -134,6 +143,8 @@ const Player = () => {
       streamLinks={streamLinks}
       apiLoading={apiLoading}
       apiError={apiError}
+      startTime={resumeAt}
+      onProgress={handleProgress}
     />
   );
 

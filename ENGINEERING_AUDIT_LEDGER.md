@@ -56,6 +56,7 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 | E38 | correctness | med      | fixed    | Aborted stream fetch hid the spinner for the request that replaced it                            |
 | E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                       |
 | E40 | correctness | high     | fixed    | A TMDB network failure was reported as "Movie/TV not found" with no way to retry                 |
+| E41 | correctness | high     | fixed    | Playback position was never saved (always 0), so Continue Watching never resumed                 |
 
 ---
 

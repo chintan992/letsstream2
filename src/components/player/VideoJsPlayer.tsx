@@ -3,6 +3,7 @@ import videojs from "video.js";
 import type Player from "video.js/dist/types/player";
 import "video.js/dist/video-js.css";
 import { LabeledStreamLink, Watch32Subtitle } from "@/utils/types";
+import { clampResumeTime } from "@/utils/playback";
 import { m, AnimatePresence } from "motion/react";
 import { useChromecast } from "@/hooks/use-chromecast";
 
@@ -43,6 +44,10 @@ interface VideoJsPlayerProps {
   onError: (error: string) => void;
   isLoading: boolean;
   apiError: string | null;
+  /** Seconds to seek to once metadata is available (resume playback). */
+  startTime?: number;
+  /** Called while playing so the page can persist watch progress. */
+  onProgress?: (position: number, duration: number) => void;
 }
 
 const VideoJsPlayer = ({
@@ -53,6 +58,8 @@ const VideoJsPlayer = ({
   onError,
   isLoading,
   apiError,
+  startTime = 0,
+  onProgress,
 }: VideoJsPlayerProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLDivElement>(null);
@@ -69,6 +76,12 @@ const VideoJsPlayer = ({
   }>({ ready: false, activeSubtitleIndex: -1 });
   const { ready: playerReady, activeSubtitleIndex } = playerState;
   const qualityRef = useRef<HTMLDivElement>(null);
+  // The init effect runs once, so read the callback through a ref instead of
+  // adding it to the dependency list (which would re-create the player).
+  const onProgressRef = useRef(onProgress);
+  useEffect(() => {
+    onProgressRef.current = onProgress;
+  }, [onProgress]);
 
   const [isSubtitleOpen, setIsSubtitleOpen] = useState(false);
   const subtitleRef = useRef<HTMLDivElement>(null);
@@ -229,6 +242,15 @@ const VideoJsPlayer = ({
         playerRef.current = player;
         onLoaded();
 
+        // Resume where the viewer left off (Continue Watching). Clamp to the
+        // media's real duration so a stale position cannot seek past the end.
+        if (startTime > 0) {
+          player.one("loadedmetadata", () => {
+            const target = clampResumeTime(startTime, player.duration() || 0);
+            if (target > 0) player.currentTime(target);
+          });
+        }
+
         const subs = initialLink.subtitles || [];
         const defaultIdx = subs.findIndex(s => s.default);
         const initialSubIdx =
@@ -272,7 +294,11 @@ const VideoJsPlayer = ({
       player.on("pause", () => setIsPlaying(false));
       player.on("ended", () => setIsPlaying(false));
       player.on("timeupdate", () => {
-        setCurrentTime(player.currentTime() || 0);
+        const position = player.currentTime() || 0;
+        setCurrentTime(position);
+        // The watch-history layer throttles writes (30s), so this can fire
+        // freely with the media element's own update rate.
+        onProgressRef.current?.(position, player.duration() || 0);
       });
       player.on("durationchange", () => {
         setDuration(player.duration() || 0);

@@ -61,11 +61,19 @@ const ContinueWatching = ({ maxItems = 20 }: ContinueWatchingProps) => {
 
   const handleContinueWatching = (item: WatchHistoryItem) => {
     // Haptic feedback for continue watching is handled in the ContinueWatchingCard component
+    // Resume where the viewer stopped; without `?t=` the card's progress bar
+    // was decorative and playback always restarted at 0:00.
+    const resumeAt =
+      item.watch_position && item.watch_position > 5
+        ? Math.floor(item.watch_position)
+        : 0;
+    const suffix = resumeAt > 0 ? `?t=${resumeAt}` : "";
+
     if (item.media_type === "movie") {
-      navigate(`/watch/${item.media_type}/${item.media_id}`);
+      navigate(`/watch/${item.media_type}/${item.media_id}${suffix}`);
     } else if (item.media_type === "tv") {
       navigate(
-        `/watch/${item.media_type}/${item.media_id}/${item.season}/${item.episode}`
+        `/watch/${item.media_type}/${item.media_id}/${item.season}/${item.episode}${suffix}`
       );
     }
   };
