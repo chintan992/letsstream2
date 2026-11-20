@@ -16,6 +16,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ServiceWorkerDebugPanel } from "./components/ServiceWorkerDebugPanel";
 import { AuthProvider } from "./hooks/auth-context";
 import SEO from "./components/SEO";
+import SkipToContent from "./components/SkipToContent";
 import AppRoutes from "./routes.tsx";
 import { useToast } from "./components/ui/use-toast";
 import { Toaster } from "./components/ui/toaster";
@@ -93,6 +94,7 @@ function App() {
 
   return (
     <HelmetProvider>
+      <SkipToContent />
       <SEO themeColor="#09090b" />
       <QueryClientProviderWrapper>
         <BrowserRouter>

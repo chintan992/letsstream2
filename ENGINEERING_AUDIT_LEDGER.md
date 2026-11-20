@@ -206,7 +206,17 @@ Enabling `noUnusedLocals` over the now-real type project surfaced 116 unused sym
 The remaining unused imports are logged as E28 rather than mass-edited, because they have no runtime
 effect and touching ~40 files would bury the behavioural fixes.
 
-## Pass 9 — Bundle secrets (E25)
+## Pass 9 — Skip link and sports cards (E31–E32)
+
+- Added `components/SkipToContent.tsx`, the first focusable element in the app. It is visible only on
+  focus and moves focus to the page's `<main>` (setting `id`/`tabindex` imperatively so no page markup
+  had to change). Verified: first Tab reveals "Skip to main content", Enter focuses `<main id="main-content">`.
+- `SportMatchCard` had the same nested-interactive problem as `MediaCard` (34 on `/sports`) and no
+  `onError` on the poster, so the upstream feed's dead `thumbs.poocloud.in` host rendered broken images.
+  Applied the stretched-link pattern and a trophy-placeholder fallback. Verified: nested → 0, broken
+  images → 0, favourite click stays on `/sports`, card click → `/sports/player/27493`.
+
+## Pass 10 — Bundle secrets (E25)
 
 Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
 rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.

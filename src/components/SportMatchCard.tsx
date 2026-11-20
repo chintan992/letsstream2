@@ -23,6 +23,7 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
   const accentColor = userPreferences?.accentColor || "hsl(var(--accent))";
   const { isFavorite, toggleFavorite } = useFavoriteMatches();
   const [isHovered, setIsHovered] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
 
   const matchTime = new Date(match.date);
   const countdown = useCountdown(matchTime);
@@ -58,9 +59,8 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
   };
 
   return (
-    <Link
-      to={`/sports/player/${match.id}`}
-      className={cn("group relative block h-full", className)}
+    <div
+      className={cn("relative block h-full", className)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -74,7 +74,7 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
         <Card className="h-full overflow-hidden border-white/10 bg-black/30 shadow-lg backdrop-blur-xl transition-all duration-300">
           {/* Image Container */}
           <div className="relative aspect-video overflow-hidden">
-            {match.poster ? (
+            {match.poster && !posterFailed ? (
               <m.img
                 src={getMatchPosterUrl(match.poster)}
                 alt={match.title}
@@ -82,6 +82,7 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
                 whileHover={{ scale: 1.1, filter: "brightness(1.1)" }}
                 transition={{ duration: 0.4 }}
                 loading="lazy"
+                onError={() => setPosterFailed(true)}
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -177,7 +178,15 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
                 old home/away badge block. */}
             <div className="mb-4 min-h-[3.5rem]">
               <h3 className="line-clamp-2 flex h-full items-center text-lg font-bold leading-snug text-white">
-                {match.title}
+                {/* Stretched link: the card stays one click target without
+                    nesting the favourite button inside an <a>. */}
+                <Link
+                  to={`/sports/player/${match.id}`}
+                  aria-label={`Open ${match.title}`}
+                  className="rounded-sm outline-none after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {match.title}
+                </Link>
               </h3>
             </div>
 
@@ -210,7 +219,7 @@ const SportMatchCard = ({ match, className }: SportMatchCardProps) => {
           </CardContent>
         </Card>
       </m.div>
-    </Link>
+    </div>
   );
 };
 
