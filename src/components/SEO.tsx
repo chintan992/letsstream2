@@ -20,9 +20,9 @@ interface SEOProps {
 const SEO: React.FC<SEOProps> = ({
   title,
   description = "Stream movies, TV shows, and live sports on Let's Stream. Personalized recommendations and high-quality streaming.",
-  image = "/icons/icon-512x512.png",
-  imageWidth = "512",
-  imageHeight = "512",
+  image = "/og-image.png",
+  imageWidth = "1200",
+  imageHeight = "630",
   url,
   type = "website",
   keywords = "streaming, movies, tv shows, sports, live sports, cinema, entertainment",
@@ -73,6 +73,7 @@ const SEO: React.FC<SEOProps> = ({
       <meta property="og:image" content={absoluteImage} />
       <meta property="og:image:width" content={imageWidth} />
       <meta property="og:image:height" content={imageHeight} />
+      <meta property="og:image:alt" content={siteTitle} />
 
       {/* Twitter Standard Name Tags */}
       <meta name="twitter:card" content="summary_large_image" />
@@ -80,6 +81,7 @@ const SEO: React.FC<SEOProps> = ({
       <meta name="twitter:title" content={siteTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={absoluteImage} />
+      <meta name="twitter:image:alt" content={siteTitle} />
 
       {/* Canonical Link */}
       <link rel="canonical" href={canonicalUrl} />

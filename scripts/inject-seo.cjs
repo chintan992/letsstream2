@@ -104,7 +104,7 @@ function injectSEO() {
   Object.entries(SEO_CONFIG).forEach(([route, config]) => {
     let html = baseHtml;
     const canonicalUrl = `${BASE_ORIGIN}${route === "/" ? "/" : route}`;
-    const defaultImage = `${BASE_ORIGIN}/icons/icon-512x512.png`;
+    const defaultImage = `${BASE_ORIGIN}/og-image.png`;
 
     // Replace title
     html = html.replace(
@@ -129,13 +129,15 @@ function injectSEO() {
     <meta data-static-seo="1" property="og:title" content="${config.title}" />
     <meta data-static-seo="1" property="og:description" content="${config.description}" />
     <meta data-static-seo="1" property="og:image" content="${defaultImage}" />
-    <meta data-static-seo="1" property="og:image:width" content="512" />
-    <meta data-static-seo="1" property="og:image:height" content="512" />
+    <meta data-static-seo="1" property="og:image:width" content="1200" />
+    <meta data-static-seo="1" property="og:image:height" content="630" />
+    <meta data-static-seo="1" property="og:image:alt" content="${config.title}" />
     <meta data-static-seo="1" name="twitter:card" content="summary_large_image" />
     <meta data-static-seo="1" name="twitter:url" content="${canonicalUrl}" />
     <meta data-static-seo="1" name="twitter:title" content="${config.title}" />
     <meta data-static-seo="1" name="twitter:description" content="${config.description}" />
     <meta data-static-seo="1" name="twitter:image" content="${defaultImage}" />
+    <meta data-static-seo="1" name="twitter:image:alt" content="${config.title}" />
     `;
 
     html = html.replace("</head>", `${metaTags}\n  </head>`);

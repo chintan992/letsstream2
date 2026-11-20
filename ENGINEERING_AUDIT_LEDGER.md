@@ -10,7 +10,7 @@ Legend **Status**: `fixed` = patched and verified · `open` = confirmed defect, 
 Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors / 7 warnings ·
 `vitest` 55/55 · `npm audit` 0 high/critical, 12 moderate (dev tooling only).
 
-Current state (46 findings): 39 fixed · 1 open (E20) · 5 accepted (E15, E16, E21, E25, E26) ·
+Current state (46 findings): 40 fixed · 0 open · 5 accepted (E15, E16, E21, E25, E26) ·
 1 closed by the owner rotating the leaked keys (E1).
 Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `prettier --check` clean ·
 `npm audit` 0 · `npm run build` ok.
@@ -40,7 +40,7 @@ Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `pret
 | E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)                    |
 | E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths                             |
 | E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player                        |
-| E20 | seo         | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card                                               |
+| E20 | seo         | low      | fixed    | OG/Twitter image was the square 512 app icon, not a 1200x630 card                                 |
 | E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort)                 |
 | E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav                   |
 | E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)                          |
