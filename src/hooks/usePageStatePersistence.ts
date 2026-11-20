@@ -73,6 +73,9 @@ function usePageStatePersistence<T>(
   });
 
   const timeoutIdRef = useRef<NodeJS.Timeout | null>(null);
+  // Latest state, so an unmount can flush the debounce window instead of
+  // dropping the last change made just before navigating away.
+  const latestStateRef = useRef(state);
 
   // Function to get current sessionStorage usage percentage
   const getSessionStorageUsage = useCallback((): number => {
@@ -216,13 +219,23 @@ function usePageStatePersistence<T>(
 
   // Effect to save state to sessionStorage when it changes
   useEffect(() => {
+    latestStateRef.current = state;
+    // `debouncedSaveState` cancels the previous timer itself, so this effect
+    // must not cancel on re-run/unmount — the unmount flush below needs it.
     debouncedSaveState(state);
+  }, [state, debouncedSaveState]);
 
-    // Cleanup on unmount
+  // Flush the pending debounced write on unmount (client-side navigation does
+  // not fire `beforeunload`).
+  useEffect(() => {
     return () => {
-      cleanup();
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current);
+        timeoutIdRef.current = null;
+        saveState(latestStateRef.current);
+      }
     };
-  }, [state, debouncedSaveState, cleanup]);
+  }, [saveState]);
 
   // Effect to save state immediately on page unload
   useEffect(() => {
@@ -242,6 +255,9 @@ function usePageStatePersistence<T>(
 
   // Function to clear the persisted state
   const clearState = useCallback(() => {
+    // Cancel a pending write first, otherwise it would immediately re-create
+    // the value the caller just cleared.
+    cleanup();
     try {
       window.sessionStorage.removeItem(key);
     } catch (error) {
@@ -250,7 +266,7 @@ function usePageStatePersistence<T>(
         error
       );
     }
-  }, [key]);
+  }, [key, cleanup]);
 
   // Set state function that also triggers persistence via the debounced effect
   const setStateAndPersist = useCallback<SetStateAction<T>>(newState => {
