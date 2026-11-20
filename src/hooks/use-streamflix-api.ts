@@ -199,7 +199,12 @@ export function useStreamFlixApi(
         setError(message);
       }
     } finally {
-      setIsLoading(false);
+      // Only the newest request may clear the spinner. An aborted request also
+      // reaches `finally`, and clearing here would hide the spinner while the
+      // request that replaced it is still in flight.
+      if (abortControllerRef.current === controller) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -217,6 +222,9 @@ export function useStreamFlixApi(
     return () => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        // Detach so the aborted request's `finally` cannot touch state after
+        // the effect has been replaced or the component unmounted.
+        abortControllerRef.current = null;
       }
     };
   }, [apiUrl, fetchLinks]);
