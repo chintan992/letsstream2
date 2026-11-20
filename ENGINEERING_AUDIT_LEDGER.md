@@ -125,8 +125,8 @@ Verification: `npm run tsc` → exit 0 (both projects) · `eslint .` 0 errors ·
   (`same-origin-allow-popups`, required by Firebase popup sign-in), HSTS, plus immutable caching for
   `/assets/*` and revalidation for the HTML shell. Verified `dist/_headers` is emitted.
 
-Deliberately **not** added: a `script-src` CSP. The app renders JSON-LD, loads the Cast SDK and embeds
-third-party players; a wrong allowlist breaks sign-in/playback, so it needs a tested policy of its own.
+A tested CSP was added later (see Pass 13): the first pass deliberately deferred `script-src`, and the
+policy shipped only after a zero-violation Playwright run against the built bundle.
 
 ## Pass 3 — Secrets (E1) — needs owner action
 
@@ -276,6 +276,42 @@ text and quality badge, and the sports "Active:" label now use `/60`; semantic e
 from `/30`/`/20` to `/40` (≥3:1 non-text). Decorative separators and icon-only controls already had
 labels and were left alone.
 
+## Pass 13 — Content-Security-Policy (E8 extension)
+
+Shipped in `public/_headers` and `netlify.toml`:
+
+```
+default-src 'self'
+script-src 'self' googletagmanager.com gstatic.com apis.google.com google.com
+style-src 'self' 'unsafe-inline' fonts.googleapis.com
+img-src 'self' data: blob: https:
+font-src 'self' data: fonts.gstatic.com
+connect-src 'self' https: wss:
+media-src 'self' blob: https:
+frame-src 'self' https:
+worker-src 'self' blob:  ·  manifest-src 'self'
+object-src 'none'  ·  base-uri 'self'  ·  form-action 'self'
+frame-ancestors 'none'  ·  upgrade-insecure-requests
+```
+
+`script-src` has **no** `'unsafe-inline'`: the built shell contains no inline scripts, and JSON-LD blocks
+are data rather than executable script (no violation was reported on detail pages that emit them).
+`style-src` needs `'unsafe-inline'` because Tailwind/Radix/motion write inline styles. `img`/`media`/
+`frame`/`connect` keep `https:` because posters come from TMDB and sports hosts, and the player embeds
+third-party streaming iframes whose hosts change without notice — an explicit list would break playback.
+
+How it was verified: a small proxy re-served `dist/` with the exact header value parsed back out of
+`_headers`/`netlify.toml`, then Playwright loaded 12 routes and recorded every console message matching
+`Content Security Policy` / `Refused to …`, every failed request, and every image with
+`naturalWidth === 0`. Result: **0 violations**, all images loaded (541/541 on the homepage), service
+worker registered. The one thing the first candidate broke — the Google Fonts stylesheet — was found
+this way and fixed by allowing `fonts.googleapis.com` in `style-src` and `fonts.gstatic.com` in
+`font-src`. Remaining failed requests are pre-existing and unrelated: the dead `thumbs.poocloud.in`
+poster host (already handled with a fallback) and the local video-source API rejecting this origin.
+
+X-Frame-Options was aligned from `SAMEORIGIN` to `DENY` to match `frame-ancestors 'none'` (modern
+browsers honour the CSP, older ones the header).
+
 ## Pass 12 — Bundle secrets (E25)
 
 Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
@@ -286,28 +322,32 @@ The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
 
 ## Verification log
 
-| Change              | Check                                                       | Result                                                     |
-| ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
-| Type gate           | `npm run tsc`                                               | exit 0, both projects                                      |
-| App types           | `tsc -p tsconfig.app.json --noEmit`                         | 0 errors (was 34)                                          |
-| Node types          | `tsc -p tsconfig.node.json --noEmit`                        | 0 errors (was 5)                                           |
-| Lint                | `eslint .`                                                  | 0 errors, 6 pre-existing warnings                          |
-| Build               | `npm run build`                                             | completes; SEO injected for 13 routes                      |
-| Manifest            | `grep 'rel="manifest"' dist/index.html`                     | exactly one, `/manifest.json`                              |
-| PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}` | all present                                                |
-| Mojibake            | `grep -rn "â€\|Â·\|â†" src/`                                | 0 (was 1)                                                  |
-| Dead dependency     | `grep developer-tools package.json`                         | none                                                       |
-| SEO uniqueness      | Playwright: count canonical/description/title per route     | 1 each (was 2)                                             |
-| SEO after SPA nav   | click Home → Movies, read canonical                         | `…/movie` (was `…/`)                                       |
-| Nested interactives | Playwright: `a button, a a, button button`                  | /movie 0 (was 20), / 0 (was 380)                           |
-| Card interactions   | poster / Play / favourite clicks                            | details / player / stays put                               |
-| Labels & landmarks  | Playwright sweep of 6 routes                                | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere |
-| Dependencies        | `npm audit`                                                 | 0 vulnerabilities (was 12 moderate)                        |
-| Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                  | neither present                                            |
-| Movie retry / 404   | Playwright: bogus id vs blocked TMDB, then retry            | "not found" (no retry) vs error + retry loads the movie    |
-| Page state flush    | `vitest` hook test, unmount inside the debounce window      | value persisted (failed before the fix)                    |
-| Stream fetch        | `vitest` hook test, source switched mid-flight              | spinner stays with the newest request                      |
-| Movies filters      | Playwright: change sort, reload, open a card, go back       | "Highest Rated" survives all three                         |
-| Movies URL params   | Playwright: `/movie?genre=28&sort=title`                    | URL wins: Title (A-Z) + Action                             |
-| Corrupted storage   | Playwright: `searchHistory = {"bad":true}`                  | page renders, no errors                                    |
-| Playback progress   | `clampResumeTime` unit tests (4 cases)                      | stale position clamped, unknown duration passed through    |
+| Change              | Check                                                       | Result                                                       |
+| ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| Type gate           | `npm run tsc`                                               | exit 0, both projects                                        |
+| App types           | `tsc -p tsconfig.app.json --noEmit`                         | 0 errors (was 34)                                            |
+| Node types          | `tsc -p tsconfig.node.json --noEmit`                        | 0 errors (was 5)                                             |
+| Lint                | `eslint .`                                                  | 0 errors, 6 pre-existing warnings                            |
+| Build               | `npm run build`                                             | completes; SEO injected for 13 routes                        |
+| Manifest            | `grep 'rel="manifest"' dist/index.html`                     | exactly one, `/manifest.json`                                |
+| PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}` | all present                                                  |
+| Mojibake            | `grep -rn "â€\|Â·\|â†" src/`                                | 0 (was 1)                                                    |
+| Dead dependency     | `grep developer-tools package.json`                         | none                                                         |
+| SEO uniqueness      | Playwright: count canonical/description/title per route     | 1 each (was 2)                                               |
+| SEO after SPA nav   | click Home → Movies, read canonical                         | `…/movie` (was `…/`)                                         |
+| Nested interactives | Playwright: `a button, a a, button button`                  | /movie 0 (was 20), / 0 (was 380)                             |
+| Card interactions   | poster / Play / favourite clicks                            | details / player / stays put                                 |
+| Labels & landmarks  | Playwright sweep of 6 routes                                | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere   |
+| Dependencies        | `npm audit`                                                 | 0 vulnerabilities (was 12 moderate)                          |
+| Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                  | neither present                                              |
+| Movie retry / 404   | Playwright: bogus id vs blocked TMDB, then retry            | "not found" (no retry) vs error + retry loads the movie      |
+| Page state flush    | `vitest` hook test, unmount inside the debounce window      | value persisted (failed before the fix)                      |
+| Stream fetch        | `vitest` hook test, source switched mid-flight              | spinner stays with the newest request                        |
+| Movies filters      | Playwright: change sort, reload, open a card, go back       | "Highest Rated" survives all three                           |
+| Movies URL params   | Playwright: `/movie?genre=28&sort=title`                    | URL wins: Title (A-Z) + Action                               |
+| Corrupted storage   | Playwright: `searchHistory = {"bad":true}`                  | page renders, no errors                                      |
+| Playback progress   | `clampResumeTime` unit tests (4 cases)                      | stale position clamped, unknown duration passed through      |
+| CSP                 | Playwright, 12 routes, exact shipped header                 | 0 violations, 541/541 homepage images, SW registered         |
+| CSP (negative)      | same run without `fonts.googleapis.com` in style-src        | violation reported → allowlist corrected before shipping     |
+| OG card             | `dist/og-image.png` + prerendered/runtime meta              | 1200x630, one og:image + one twitter:image, alt text present |
+| Unused checks       | `tsc --noUnusedLocals --noUnusedParameters`                 | 0 errors, both projects (was 116)                            |
