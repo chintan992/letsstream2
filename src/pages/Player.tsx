@@ -120,6 +120,10 @@ const Player = () => {
 
   const playerElement = (
     <VideoPlayer
+      // The player keeps its instance across route-param changes, so moving to
+      // another episode left video.js playing the previous episode's stream.
+      // Keying on the media/episode identity forces a clean player per episode.
+      key={`${mediaType}-${id}-${season ?? ""}-${episode ?? ""}`}
       isLoading={isLoading}
       iframeUrl={iframeUrl}
       title={title}

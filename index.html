@@ -27,12 +27,6 @@
       async
     ></script>
     <title>Let's Stream - Watch Movies, TV Shows & Live Sports Online</title>
-    <script>
-      // URL and base path for easier debugging in console
-      window.appBaseUrl = window.location.origin;
-      // BASE_URL is injected at build time by Vite
-      window.appBasePath = "/";
-    </script>
     <style>
       html,
       body {
@@ -92,7 +86,7 @@
       </div>
     </div>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <!-- Service worker registration happens in src/utils/register-sw.ts -->
+    <!-- Service worker registration is injected by vite-plugin-pwa (registerSW.js) -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

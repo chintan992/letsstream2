@@ -148,7 +148,7 @@ const SportsFilterBar = ({
             {/* Active Filters Summary */}
             {hasActiveFilters && (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
-                <span className="mr-1 text-xs text-white/40">Active:</span>
+                <span className="mr-1 text-xs text-white/60">Active:</span>
 
                 {searchQuery && (
                   <Badge

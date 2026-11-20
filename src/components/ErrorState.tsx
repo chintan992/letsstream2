@@ -21,7 +21,7 @@ const ErrorState = ({
   const getErrorContent = () => {
     if (isOffline) {
       return {
-        icon: <WifiOff className="h-16 w-16 text-white/30" />,
+        icon: <WifiOff className="h-16 w-16 text-white/40" />,
         title: "You're Offline",
         description:
           "Please check your internet connection and try again. We'll show you cached matches if available.",
@@ -40,7 +40,7 @@ const ErrorState = ({
     }
 
     return {
-      icon: <AlertCircle className="h-16 w-16 text-white/30" />,
+      icon: <AlertCircle className="h-16 w-16 text-white/40" />,
       title: "Error",
       description: "An unexpected error occurred.",
     };

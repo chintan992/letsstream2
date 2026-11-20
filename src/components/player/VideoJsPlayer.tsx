@@ -910,7 +910,7 @@ const VideoJsPlayer = ({
             <span className="text-white">{formatTime(currentTime)}</span>
             <span className="mx-1 text-white/40">/</span>
             <span>{formatTime(duration)}</span>
-            <span className="ml-2 text-white/40">-{formatTime(remaining)}</span>
+            <span className="ml-2 text-white/60">-{formatTime(remaining)}</span>
           </div>
 
           {/* Spacer */}
@@ -1223,7 +1223,7 @@ const VideoJsPlayer = ({
 
       {/* Keyboard shortcuts hint - shown briefly on first hover */}
       <div className="pointer-events-none absolute left-3 top-3 z-20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-        <div className="rounded-md bg-black/50 px-2 py-1 text-[10px] text-white/40 backdrop-blur-sm">
+        <div className="rounded-md bg-black/50 px-2 py-1 text-[10px] text-white/60 backdrop-blur-sm">
           Space: play/pause · ← → seek · ↑ ↓ volume · M: mute · F: fullscreen ·
           C: subtitles
         </div>

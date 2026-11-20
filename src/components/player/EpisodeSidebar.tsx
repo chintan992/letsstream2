@@ -201,7 +201,7 @@ const EpisodeSidebar: React.FC<EpisodeSidebarProps> = ({
         <div className="space-y-4 p-4" data-vaul-no-drag>
           {filteredEpisodes.length === 0 && searchQuery.length > 0 ? (
             <div className="px-4 py-12 text-center">
-              <Search className="mx-auto mb-3 h-12 w-12 text-white/20" />
+              <Search className="mx-auto mb-3 h-12 w-12 text-white/40" />
               <h3 className="mb-1 font-medium text-white/60">
                 No episodes found
               </h3>

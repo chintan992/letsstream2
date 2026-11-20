@@ -97,6 +97,10 @@ const VideoPlayerComponent = ({
           }
         >
           <VideoJsPlayer
+            // Re-create the player when the stream set itself changes (a new
+            // source or a refreshed session URL); the init effect only runs
+            // once, so an updated `links` alone would keep playing the old src.
+            key={streamLinks[0]?.url ?? "no-stream"}
             links={streamLinks}
             title={title}
             poster={poster}

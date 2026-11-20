@@ -286,7 +286,7 @@ const SportMatchPlayer = () => {
               ) : (
                 <div className="flex h-full items-center justify-center text-white">
                   <div className="text-center">
-                    <Radio className="mx-auto mb-4 h-12 w-12 text-white/30" />
+                    <Radio className="mx-auto mb-4 h-12 w-12 text-white/40" />
                     <p className="text-white/60">
                       No streams available for this match.
                     </p>

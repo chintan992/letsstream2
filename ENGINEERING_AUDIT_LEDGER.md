@@ -14,34 +14,44 @@ Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors /
 
 ## Findings
 
-| ID  | Area        | Sev      | Status   | Finding                                                                           |
-| --- | ----------- | -------- | -------- | --------------------------------------------------------------------------------- |
-| E1  | security    | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo             |
-| E2  | deps        | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides  |
-| E3  | ci          | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden              |
-| E4  | pwa         | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests                       |
-| E5  | pwa         | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd                          |
-| E6  | pwa         | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed            |
-| E7  | pwa         | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route           |
-| E8  | security    | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host                   |
-| E9  | correctness | high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid        |
-| E10 | correctness | med      | fixed    | `VideoSource` getters advertised async results the player cannot await            |
-| E11 | correctness | low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous                   |
-| E12 | dead code   | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency                 |
-| E13 | correctness | low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`)                                       |
-| E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable    |
-| E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                        |
-| E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`        |
-| E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)    |
-| E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths             |
-| E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player        |
-| E20 | seo         | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card                               |
-| E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort) |
-| E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav   |
-| E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)          |
-| E24 | a11y        | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls       |
-| E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design             |
-| E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken               |
+| ID  | Area        | Sev      | Status   | Finding                                                                                          |
+| --- | ----------- | -------- | -------- | ------------------------------------------------------------------------------------------------ |
+| E1  | security    | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo                            |
+| E2  | deps        | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides                 |
+| E3  | ci          | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden                             |
+| E4  | pwa         | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests                                      |
+| E5  | pwa         | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd                                         |
+| E6  | pwa         | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed                           |
+| E7  | pwa         | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route                          |
+| E8  | security    | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host                                  |
+| E9  | correctness | high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid                       |
+| E10 | correctness | med      | fixed    | `VideoSource` getters advertised async results the player cannot await                           |
+| E11 | correctness | low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous                                  |
+| E12 | dead code   | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency                                |
+| E13 | correctness | low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`)                                                      |
+| E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable                   |
+| E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                                       |
+| E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`                       |
+| E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)                   |
+| E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths                            |
+| E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player                       |
+| E20 | seo         | low      | open     | OG image is a 512×512 app icon, not a 1200×630 card                                              |
+| E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort)                |
+| E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav                  |
+| E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)                         |
+| E24 | a11y        | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls                      |
+| E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design                            |
+| E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken                              |
+| E27 | data        | high     | fixed    | In-memory dedupe compared raw `media_id`, so `"1771"` and `1771` stayed duplicates               |
+| E28 | dead code   | low      | open     | 116 unused locals/imports; `noUnusedLocals` is off so nothing flags them                         |
+| E29 | data        | med      | fixed    | Restoring the same backup twice duplicated favourites/watchlist rows                             |
+| E30 | ux          | low      | fixed    | `ContentRow` accepted `isLoadingMore` but showed nothing; `MediaActions` ignored `onViewDetails` |
+| E31 | a11y        | med      | fixed    | No skip-to-content link; keyboard users tabbed through the whole navbar                          |
+| E32 | a11y        | med      | fixed    | Sports cards nested the favourite button inside the link; dead posters showed broken images      |
+| E33 | correctness | high     | fixed    | video.js kept playing the **previous episode's** stream on episode change                        |
+| E34 | dead code   | low      | fixed    | Dead inline `window.appBaseUrl` script and a stale service-worker comment                        |
+| E35 | ux          | low      | fixed    | `offline.html` used an off-brand blue and ignored reduced-motion                                 |
+| E36 | a11y        | med      | fixed    | Measured contrast: `text-white/40` 3.74:1, `/30` 2.59:1, `/20` 1.75:1                            |
 
 ---
 
@@ -223,7 +233,35 @@ favourite and watchlist row. The restore loop now reads the user's existing `(me
 pairs for each collection first (a failed pre-read only logs and falls back to the old behaviour) and
 skips rows already present. Skipped counts are surfaced in the result UI alongside added/updated/errors.
 
-## Pass 11 — Bundle secrets (E25)
+## Pass 11 — Player lifecycle, offline page, contrast (E33–E36)
+
+### E33 — stale stream on episode change (high)
+
+`VideoJsPlayer` initialises video.js once (guarded by `playerRef.current`) and only changes source
+through the user's picker. The watch route keeps the same component mounted when `season`/`episode`
+change, so with an API source the player kept playing the **previous episode**. The player is now keyed on
+`${mediaType}-${id}-${season}-${episode}` in `Player.tsx`, and additionally on the first stream URL in
+`VideoPlayer.tsx` so a new/refreshed stream set also re-creates it. Not exercisable locally (the source
+API rejects this origin), so this one is reasoned + typechecked; the iframe path was already keyed on its
+URL and behaved correctly.
+
+### E34–E35 — dead inline script and the offline page
+
+- `index.html` set `window.appBaseUrl`/`appBasePath`, which nothing reads. Removed, along with a stale
+  comment claiming service-worker registration lived in `src/utils/register-sw.ts` (it is injected by
+  `vite-plugin-pwa`). One fewer inline script also keeps a future CSP simpler.
+- `public/offline.html` still used the old blue (`#3b82f6`) and grey palette and animated regardless of
+  `prefers-reduced-motion`. Aligned to `#09090b`/`#e63462` and added a reduced-motion block.
+
+### E36 — measured contrast
+
+Computed against `#09090b`: accent 4.77:1, muted 7.76:1, `white/70` 9.71, `/60` 7.34, `/50` 5.32,
+`/40` **3.74**, `/30` **2.59**, `/20` **1.75**. Fixed the meaningful cases: the player's remaining-time
+text and quality badge, and the sports "Active:" label now use `/60`; semantic empty/error icons moved
+from `/30`/`/20` to `/40` (≥3:1 non-text). Decorative separators and icon-only controls already had
+labels and were left alone.
+
+## Pass 12 — Bundle secrets (E25)
 
 Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by design, protected by
 rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.
