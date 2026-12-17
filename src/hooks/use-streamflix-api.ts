@@ -49,6 +49,7 @@ function convertWatch32Servers(servers: Watch32Server[]): LabeledStreamLink[] {
       quality: "Auto",
       tier: server.source || "Watch32",
       label: server.name,
+      headers: server.headers,
       subtitles: server.subtitles,
     }));
 }
@@ -192,7 +193,7 @@ export function useStreamFlixApi(
         message.includes("NetworkError")
       ) {
         setError(
-          "Cannot connect to streaming server. Make sure the server is running on port 8787."
+          "Cannot connect to the streaming source. Check your connection or try another source."
         );
       } else {
         setError(message);

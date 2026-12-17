@@ -10,11 +10,14 @@ describe("Video Source Loader", () => {
     clearVideoSourcesCache();
     vi.clearAllMocks();
     localStorage.clear();
+    // The loader reads import.meta.env, which is undefined in the test runner.
+    vi.stubEnv("VITE_VIDEO_SOURCE_API", "https://sources.test/sources.json");
   });
 
   afterEach(() => {
     clearVideoSourcesCache();
     localStorage.clear();
+    vi.unstubAllEnvs();
   });
 
   it("should export required functions", () => {
