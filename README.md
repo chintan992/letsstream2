@@ -197,6 +197,7 @@ Future improvements should include adding Vitest for unit testing and React Test
 - HD quality indicators
 - Continuous playback
 - Watch history tracking
+- See [Video Sources documentation](./src/DOCS/VIDEO-SOURCES.md) for source types, configuration, and where each piece lives
 
 ### Backend Services
 

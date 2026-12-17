@@ -149,11 +149,14 @@ export interface StreamFlixLink {
   url: string;
   quality: string;
   tier: string;
+  headers?: Record<string, string>;
 }
 
 export interface LabeledStreamLink extends StreamFlixLink {
   label: string; // e.g. "720p (1)", "1080p (2)" or server name like "UpCloud"
   subtitles?: Watch32Subtitle[];
+  /** Request headers the upstream stream expects (Referer, User-Agent, ...) */
+  headers?: Record<string, string>;
 }
 
 export interface StreamFlixMovieResponse {
@@ -199,6 +202,7 @@ export interface Watch32Subtitle {
 export interface Watch32Server {
   name: string;
   url?: string;
+  headers?: Record<string, string>;
   subtitles?: Watch32Subtitle[];
   source: string;
   error?: string;

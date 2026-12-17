@@ -3,6 +3,10 @@ import videojs from "video.js";
 import type Player from "video.js/dist/types/player";
 import "video.js/dist/video-js.css";
 import { LabeledStreamLink, Watch32Subtitle } from "@/utils/types";
+import {
+  getPlayableSourceUrl,
+  getPreferredLinkIndex,
+} from "@/utils/stream-links";
 import { m, AnimatePresence } from "motion/react";
 import { useChromecast } from "@/hooks/use-chromecast";
 
@@ -23,6 +27,10 @@ function getVideoType(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function getStreamProxyUrl(): string {
+  return new URL("/api/stream-proxy", window.location.origin).href;
 }
 
 function formatTime(seconds: number): string {
@@ -57,11 +65,8 @@ const VideoJsPlayer = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
-  // Default to first 1080p link if available
-  const defaultIndex = links.findIndex(l => l.quality === "1080p");
-  const [selectedLinkIndex, setSelectedLinkIndex] = useState(
-    defaultIndex >= 0 ? defaultIndex : 0
-  );
+  // Set when links arrive; see the initialization effect below.
+  const [selectedLinkIndex, setSelectedLinkIndex] = useState(0);
   const [isQualityOpen, setIsQualityOpen] = useState(false);
   const [playerState, setPlayerState] = useState<{
     ready: boolean;
@@ -192,19 +197,36 @@ const VideoJsPlayer = ({
     []
   );
 
-  // Initialize Video.js player — only runs on first mount or when links array changes
+  // A source or episode change clears `links` while this component stays
+  // mounted. Dispose the old player when that happens: its <video-js> element is
+  // removed with the loading UI, but `playerRef` would otherwise survive and
+  // the newly fetched links would never be attached to a fresh player.
   useEffect(() => {
-    if (!videoRef.current || links.length === 0) return;
+    if (links.length > 0 || !playerRef.current) return;
 
-    // Use the currently selected link (via ref to avoid stale closure)
-    const initialLink = links[selectedLinkIndex] || links[0];
+    const player = playerRef.current;
+    playerRef.current = null;
+    if (!player.isDisposed()) {
+      player.dispose();
+    }
+    setPlayerState({ ready: false, activeSubtitleIndex: -1 });
+  }, [links]);
+
+  // Initialize Video.js player — runs when a non-empty link list is available.
+  useEffect(() => {
+    const mountNode = videoRef.current;
+    if (!mountNode || links.length === 0) return;
+
+    const initialIndex = getPreferredLinkIndex(links);
+    const initialLink = links[initialIndex] || links[0];
+    setSelectedLinkIndex(initialIndex);
 
     if (!playerRef.current) {
       const videoElement = document.createElement("video-js");
       videoElement.classList.add("vjs-big-play-centered");
       videoElement.style.width = "100%";
       videoElement.style.height = "100%";
-      videoRef.current.appendChild(videoElement);
+      mountNode.appendChild(videoElement);
 
       const player = videojs(videoElement, {
         autoplay: false,
@@ -215,7 +237,7 @@ const VideoJsPlayer = ({
         poster: poster || undefined,
         sources: [
           {
-            src: initialLink.url,
+            src: getPlayableSourceUrl(initialLink, getStreamProxyUrl()),
             type: getVideoType(initialLink.url),
           },
         ],
@@ -496,7 +518,7 @@ const VideoJsPlayer = ({
       setIsQualityOpen(false);
 
       playerRef.current.src({
-        src: links[index].url,
+        src: getPlayableSourceUrl(links[index], getStreamProxyUrl()),
         type: getVideoType(links[index].url),
       });
 
