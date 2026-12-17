@@ -109,6 +109,6 @@
       "postcss-selector-parser": "^6.1.5"
     },
     "glob": "^14.0.6",
-    "minimatch": "^11.0.9"
+    "minimatch": "^11.0.13"
   }
 }
