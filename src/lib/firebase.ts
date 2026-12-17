@@ -12,9 +12,12 @@ import {
   getFirestore,
 } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+import { applyAppCheck } from "./app-check";
 
 // Load Firebase configuration from environment variables - no fallbacks to ensure proper project usage
-const firebaseConfig = {
+// Exported so the auxiliary auth app (src/lib/firebase-auth-aux.ts) can point at
+// the same project without duplicating the env plumbing.
+export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
@@ -58,7 +61,14 @@ if (existingApps.length > 0) {
 }
 
 export const auth = getAuth(app);
-// Set Firebase Auth persistence to local storage to keep users logged in across browser sessions
+
+// Attach App Check before any auth or Firestore traffic. No-op unless
+// VITE_RECAPTCHA_SITE_KEY is configured; see src/lib/app-check.ts.
+applyAppCheck(app);
+
+// Set Firebase Auth persistence to local storage to keep users logged in across browser sessions.
+// The lifetime of that persistence is bounded by the idle policy in
+// src/utils/auth-session.ts, which AuthProvider enforces.
 auth.setPersistence(browserLocalPersistence).catch(error => {
   console.error(
     "Failed to set local persistence, falling back to session:",

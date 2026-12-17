@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Firebase Storage rules for profile photos.
+//
+// `ProfileEditModal` uploads to `users/{uid}/profile.{ext}`. Without this file
+// the rules lived only in the console: unversioned, unreviewable, and unable to
+// drift-check against the upload path in the code. Every path outside the user's
+// own folder is denied, and the upload is constrained to a real image under 5 MB
+// so the bucket cannot be used as general-purpose file hosting.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/{fileName} {
+      // A profile photo is personal data; only its owner may read it from the
+      // bucket. The app displays `user.photoURL`, which is a tokenised download
+      // URL and does not need public read.
+      allow read: if request.auth != null
+                  && request.auth.token.email_verified == true
+                  && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+                            && request.auth.token.email_verified == true
+                            && request.auth.uid == userId
+                            && request.resource.size < 5 * 1024 * 1024
+                            && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+
+      allow delete: if request.auth != null
+                    && request.auth.token.email_verified == true
+                    && request.auth.uid == userId;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

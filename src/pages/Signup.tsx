@@ -35,7 +35,6 @@ export default function Signup() {
   > | null>(null);
   const { signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
-
   const handlePasswordChange = (value: string) => {
     setPassword(value);
     if (value.length > 0) {
@@ -66,11 +65,12 @@ export default function Signup() {
     try {
       await signUp(email, password);
       triggerSuccessHaptic();
+      // The address is PII and is not sent to Analytics (GA4 prohibits it in
+      // event parameters). `method` is the only signal worth keeping.
       await trackEvent({
         name: "user_signup",
         params: {
           method: "email",
-          email,
         },
       });
       navigate("/login");
@@ -86,7 +86,11 @@ export default function Signup() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      await signInWithGoogle();
+      const outcome = await signInWithGoogle();
+      // See Login: only a resolved credential is a sign-up. A redirect is still
+      // in flight and a superseded popup request did nothing.
+      if (outcome !== "signed-in") return;
+
       await trackEvent({
         name: "user_signup",
         params: {
@@ -106,6 +110,7 @@ export default function Signup() {
       <SEO
         title="Create Account"
         description="Create an account on Let's Stream to sync watch history, favorites, and watchlist across all your devices."
+        noIndex={true}
       />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
@@ -125,6 +130,7 @@ export default function Signup() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
+                autoComplete="email"
               />
             </div>
             <div className="space-y-2">
@@ -136,6 +142,7 @@ export default function Signup() {
                 value={password}
                 onChange={e => handlePasswordChange(e.target.value)}
                 required
+                autoComplete="new-password"
               />
               {passwordValidation && (
                 <div className="space-y-1">
@@ -185,6 +192,7 @@ export default function Signup() {
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
                 required
+                autoComplete="new-password"
               />
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>

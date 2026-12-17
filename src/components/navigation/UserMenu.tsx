@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { UserCircle, LogOut, Settings, User, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks";
-import { useToast } from "@/components/ui/use-toast";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +18,6 @@ interface UserMenuProps {
 
 const UserMenu = ({ mobile = false, onAction }: UserMenuProps) => {
   const { user, logout } = useAuth();
-  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
 
   const handleSignOut = async () => {
@@ -27,12 +25,9 @@ const UserMenu = ({ mobile = false, onAction }: UserMenuProps) => {
       await logout();
       setIsOpen(false);
       if (onAction) onAction();
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to sign out. Please try again.",
-        variant: "destructive",
-      });
+    } catch {
+      // AuthProvider already reported the failure. Toasting here too produced
+      // two stacked error toasts for one sign-out attempt.
     }
   };
 

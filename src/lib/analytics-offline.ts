@@ -2,6 +2,10 @@
 import { getAnalyticsInstance } from "./firebase";
 import { Analytics, logEvent } from "firebase/analytics";
 import { AnalyticsEvent } from "./analytics";
+import {
+  hasSensitiveAnalyticsData,
+  sanitizeAnalyticsParams,
+} from "./analytics-privacy";
 
 const OFFLINE_QUEUE_KEY = "offline_analytics_queue";
 const MAX_QUEUE_SIZE = 100;
@@ -28,6 +32,14 @@ class OfflineAnalyticsQueue {
       }
     } catch (error) {
       console.error("Failed to load offline analytics queue:", error);
+    }
+
+    // Queued events predating the PII sanitisation can contain an email address
+    // in their params. Drop them on load instead of replaying them to Analytics.
+    const before = this.queue.length;
+    this.queue = this.queue.filter(event => !hasSensitiveAnalyticsData(event));
+    if (this.queue.length !== before) {
+      this.saveQueueToStorage();
     }
   }
 
@@ -58,6 +70,7 @@ class OfflineAnalyticsQueue {
   public addToQueue(event: AnalyticsEvent) {
     const queuedEvent: QueuedAnalyticsEvent = {
       ...event,
+      params: sanitizeAnalyticsParams(event.params),
       timestamp: Date.now(),
       retryCount: 0,
     };
@@ -74,6 +87,19 @@ class OfflineAnalyticsQueue {
     // Try to process queue if we're online
     if (navigator.onLine) {
       void this.processQueue();
+    }
+  }
+
+  /**
+   * Drops every queued event. Used on sign-out: the queue can carry parameters
+   * that describe what a specific person did on this device.
+   */
+  public clear() {
+    this.queue = [];
+    try {
+      localStorage.removeItem(OFFLINE_QUEUE_KEY);
+    } catch {
+      // Storage unavailable; the in-memory queue is already empty.
     }
   }
 

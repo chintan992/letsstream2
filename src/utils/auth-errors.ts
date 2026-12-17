@@ -8,6 +8,48 @@ interface AuthErrorConfig {
   isNetworkError?: boolean;
 }
 
+/**
+ * Base class for errors this app raises itself, after it has already shown the
+ * user a specific toast. Callers re-throw these untouched so the generic
+ * "unexpected error" handler cannot add a second, contradictory toast
+ * (`signIn` used to say "Email Not Verified" and then "Login Failed").
+ */
+export class AuthFlowError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "AuthFlowError";
+    this.code = code;
+  }
+}
+
+/**
+ * Carries the normalised email so the login page can offer "resend verification"
+ * without making the user re-type it.
+ */
+export class EmailNotVerifiedError extends AuthFlowError {
+  readonly email: string;
+  constructor(email: string) {
+    super(
+      "app/email-not-verified",
+      "Please verify your email before signing in."
+    );
+    this.name = "EmailNotVerifiedError";
+    this.email = email;
+  }
+}
+
+/** Thrown when the account exists but the verification mail could not be sent. */
+export class VerificationEmailFailedError extends AuthFlowError {
+  constructor() {
+    super(
+      "app/verification-email-failed",
+      "The account was created but the verification email could not be sent."
+    );
+    this.name = "VerificationEmailFailedError";
+  }
+}
+
 // Map of Firebase Auth error codes to user-friendly messages
 const AUTH_ERROR_MESSAGES: Record<string, AuthErrorConfig> = {
   // Email/password errors
@@ -22,14 +64,16 @@ const AUTH_ERROR_MESSAGES: Record<string, AuthErrorConfig> = {
     suggestion: "Please contact support for assistance.",
   },
   "auth/user-not-found": {
-    title: "Account Not Found",
-    description: "We couldn't find an account with this email address.",
-    suggestion: "Please check your email or create a new account.",
+    title: "Could Not Sign In",
+    description: "We couldn't sign you in with those details.",
+    suggestion:
+      "Check the email address, or reset your password if you've forgotten it.",
   },
   "auth/wrong-password": {
-    title: "Incorrect Password",
-    description: "Your password is not correct.",
-    suggestion: "Please try again or reset your password.",
+    title: "Could Not Sign In",
+    description: "We couldn't sign you in with those details.",
+    suggestion:
+      "Check the password, or reset it if you've forgotten it. Signing in with Google also works if you used it before.",
   },
   "auth/invalid-credential": {
     title: "Invalid Credentials",
@@ -44,16 +88,31 @@ const AUTH_ERROR_MESSAGES: Record<string, AuthErrorConfig> = {
 
   // Sign up specific errors
   "auth/email-already-in-use": {
-    title: "Email Already in Use",
-    description: "An account with this email already exists.",
+    title: "Account Issue",
+    description:
+      "We couldn't create an account with this email. If you already have one, sign in or reset your password.",
     suggestion:
-      "Please use a different email or sign in to your existing account.",
+      "If you signed up before, check your inbox for the verification link.",
   },
   "auth/weak-password": {
     title: "Weak Password",
-    description: "Your password is too weak.",
+    description: "Your password does not meet the requirements.",
     suggestion:
-      "Please create a stronger password with at least 6 characters, including uppercase, lowercase, and special characters.",
+      "Use at least 8 characters with upper and lower case letters, a number and a symbol.",
+  },
+  // Raised when the project's server-side password policy rejects the value.
+  // The client validator (utils/password-validation.ts) mirrors this policy.
+  "auth/password-does-not-meet-requirements": {
+    title: "Password Not Accepted",
+    description: "Your password does not meet the requirements.",
+    suggestion:
+      "Use at least 8 characters with upper and lower case letters, a number and a symbol.",
+  },
+  "auth/requires-recent-login": {
+    title: "Please Sign In Again",
+    description:
+      "This action needs a more recent sign-in for security reasons.",
+    suggestion: "Sign out and back in, then try again.",
   },
 
   // Network/Connection errors

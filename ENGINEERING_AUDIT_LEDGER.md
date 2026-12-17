@@ -10,63 +10,81 @@ Legend **Status**: `fixed` = patched and verified · `open` = confirmed defect, 
 Baseline at audit start (commit `3649cbb`): `tsc` clean · `eslint .` 0 errors / 7 warnings ·
 `vitest` 55/55 · `npm audit` 0 high/critical, 12 moderate (dev tooling only).
 
-Current state (46 findings): 40 fixed · 0 open · 5 accepted (E15, E16, E21, E25, E26) ·
+Current state (64 findings): 58 fixed · 0 open · 5 accepted (E15, E16, E21, E25, E26) ·
 1 closed by the owner rotating the leaked keys (E1).
-Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 70/70 · `prettier --check` clean ·
+Gate: `tsc` clean · `eslint .` 0 errors / 6 warnings · `vitest` 119/119 · `prettier --check` clean ·
 `npm audit` 0 · `npm run build` ok.
 
 ---
 
 ## Findings
 
-| ID  | Area        | Sev      | Status   | Finding                                                                                           |
-| --- | ----------- | -------- | -------- | ------------------------------------------------------------------------------------------------- |
-| E1  | security    | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo                             |
-| E2  | deps        | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides                  |
-| E3  | ci          | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden                              |
-| E4  | pwa         | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests                                       |
-| E5  | pwa         | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd                                          |
-| E6  | pwa         | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed                            |
-| E7  | pwa         | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route                           |
-| E8  | security    | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host                                   |
-| E9  | correctness | high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid                        |
-| E10 | correctness | med      | fixed    | `VideoSource` getters advertised async results the player cannot await                            |
-| E11 | correctness | low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous                                   |
-| E12 | dead code   | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency                                 |
-| E13 | correctness | low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`)                                                       |
-| E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable                    |
-| E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                                        |
-| E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`                        |
-| E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)                    |
-| E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths                             |
-| E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player                        |
-| E20 | seo         | low      | fixed    | OG/Twitter image was the square 512 app icon, not a 1200x630 card                                 |
-| E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort)                 |
-| E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav                   |
-| E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)                          |
-| E24 | a11y        | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls                       |
-| E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design                             |
-| E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken                               |
-| E27 | data        | high     | fixed    | In-memory dedupe compared raw `media_id`, so `"1771"` and `1771` stayed duplicates                |
-| E28 | dead code   | low      | fixed    | 116 unused locals/imports removed; `noUnusedLocals` + lint rule now on                            |
-| E29 | data        | med      | fixed    | Restoring the same backup twice duplicated favourites/watchlist rows                              |
-| E30 | ux          | low      | fixed    | `ContentRow` accepted `isLoadingMore` but showed nothing; `MediaActions` ignored `onViewDetails`  |
-| E31 | a11y        | med      | fixed    | No skip-to-content link; keyboard users tabbed through the whole navbar                           |
-| E32 | a11y        | med      | fixed    | Sports cards nested the favourite button inside the link; dead posters showed broken images       |
-| E33 | correctness | high     | fixed    | video.js kept playing the **previous episode's** stream on episode change                         |
-| E34 | dead code   | low      | fixed    | Dead inline `window.appBaseUrl` script and a stale service-worker comment                         |
-| E35 | ux          | low      | fixed    | `offline.html` used an off-brand blue and ignored reduced-motion                                  |
-| E36 | a11y        | med      | fixed    | Measured contrast: `text-white/40` 3.74:1, `/30` 2.59:1, `/20` 1.75:1                             |
-| E37 | data        | med      | fixed    | Debounced page state was dropped on unmount; `clearState` could be undone by a pending write      |
-| E38 | correctness | med      | fixed    | Aborted stream fetch hid the spinner for the request that replaced it                             |
-| E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                        |
-| E40 | correctness | high     | fixed    | A TMDB network failure was reported as "Movie/TV not found" with no way to retry                  |
-| E41 | correctness | high     | fixed    | Playback position was never saved (always 0), so Continue Watching never resumed                  |
-| E42 | security    | med      | fixed    | `window.open(url, "_blank")` left `window.opener` writable (reverse tabnabbing)                   |
-| E43 | robustness  | med      | fixed    | Corrupted `localStorage.searchHistory` crashed the search page during render                      |
-| E44 | correctness | med      | fixed    | Movies filters were treated as absent-on-URL, so genre/sort reset (and were wiped) on reload/back |
-| E45 | correctness | med      | fixed    | The media-preference period selector was accepted and ignored                                     |
-| E46 | a11y        | med      | fixed    | `/movie/:id` had no `<main>`, so the skip link target did not exist                               |
+| ID  | Area        | Sev      | Status   | Finding                                                                                            |
+| --- | ----------- | -------- | -------- | -------------------------------------------------------------------------------------------------- |
+| E1  | security    | critical | blocked  | Real Gemini + TMDB keys committed in git history of a **public** repo                              |
+| E2  | deps        | low      | fixed    | 12 moderate advisories (eslint/minimatch/workbox glob) → 0 via bumps + overrides                   |
+| E3  | ci          | critical | fixed    | `npm run tsc` typechecked **zero files**; 34 real errors were hidden                               |
+| E4  | pwa         | med      | fixed    | Two `<link rel="manifest">` pointing at divergent manifests                                        |
+| E5  | pwa         | med      | fixed    | `apple-touch-icon` and two `includeAssets` entries 404'd                                           |
+| E6  | pwa         | low      | fixed    | `favicon.ico` declared `type="image/svg+xml"`; theme colours disagreed                             |
+| E7  | pwa         | med      | fixed    | Manifest registered a `mailto` protocol handler for a nonexistent route                            |
+| E8  | security    | high     | fixed    | No security headers (HSTS/nosniff/referrer/COOP) on either host                                    |
+| E9  | correctness | high     | fixed    | `MovieImages` used undefined `index` in map → ReferenceError on image grid                         |
+| E10 | correctness | med      | fixed    | `VideoSource` getters advertised async results the player cannot await                             |
+| E11 | correctness | low      | fixed    | Duplicate `CrewMember` type export made `@/utils/api` ambiguous                                    |
+| E12 | dead code   | low      | fixed    | `initSecurity()` was a no-op stub pulling in an unused dependency                                  |
+| E13 | correctness | low      | fixed    | Mojibake in `Player.tsx` comment (`â†/â†’`)                                                        |
+| E14 | robustness  | med      | fixed    | `watch-history-context` effect had stale-deps warning; ref + justified disable                     |
+| E15 | perf        | low      | accepted | ~47 `console.log` calls ship to production                                                         |
+| E16 | data        | low      | accepted | Firestore list reads are unbounded, but every query is scoped to `user_id`                         |
+| E17 | correctness | low      | fixed    | `src/utils/supabase.ts` renamed to `local-storage.ts` (it never used Supabase)                     |
+| E18 | security    | low      | fixed    | `redirectTo` from router state is now restricted to same-origin paths                              |
+| E19 | a11y        | med      | fixed    | Unlabeled search inputs, unnamed sports button, missing `<main>` on player                         |
+| E20 | seo         | low      | fixed    | OG/Twitter image was the square 512 app icon, not a 1200x630 card                                  |
+| E21 | robustness  | low      | accepted | 23 empty `catch {}` blocks reviewed — all intentional (storage parse/best-effort)                  |
+| E22 | seo         | high     | fixed    | Every page had **two** canonicals/descriptions/titles; stale one won on SPA nav                    |
+| E23 | a11y        | med      | fixed    | 380 nested `<button>` inside `<a>` on the homepage (MediaCard play chip)                           |
+| E24 | a11y        | med      | fixed    | Player page's global Space/arrow shortcuts stole keys from focused controls                        |
+| E25 | security    | low      | accepted | TMDB key ships in the client bundle; Firebase key is public by design                              |
+| E26 | perf        | low      | accepted | Homepage renders ~380 cards / 541 lazy images; heavy but not broken                                |
+| E27 | data        | high     | fixed    | In-memory dedupe compared raw `media_id`, so `"1771"` and `1771` stayed duplicates                 |
+| E28 | dead code   | low      | fixed    | 116 unused locals/imports removed; `noUnusedLocals` + lint rule now on                             |
+| E29 | data        | med      | fixed    | Restoring the same backup twice duplicated favourites/watchlist rows                               |
+| E30 | ux          | low      | fixed    | `ContentRow` accepted `isLoadingMore` but showed nothing; `MediaActions` ignored `onViewDetails`   |
+| E31 | a11y        | med      | fixed    | No skip-to-content link; keyboard users tabbed through the whole navbar                            |
+| E32 | a11y        | med      | fixed    | Sports cards nested the favourite button inside the link; dead posters showed broken images        |
+| E33 | correctness | high     | fixed    | video.js kept playing the **previous episode's** stream on episode change                          |
+| E34 | dead code   | low      | fixed    | Dead inline `window.appBaseUrl` script and a stale service-worker comment                          |
+| E35 | ux          | low      | fixed    | `offline.html` used an off-brand blue and ignored reduced-motion                                   |
+| E36 | a11y        | med      | fixed    | Measured contrast: `text-white/40` 3.74:1, `/30` 2.59:1, `/20` 1.75:1                              |
+| E37 | data        | med      | fixed    | Debounced page state was dropped on unmount; `clearState` could be undone by a pending write       |
+| E38 | correctness | med      | fixed    | Aborted stream fetch hid the spinner for the request that replaced it                              |
+| E39 | dead code   | med      | fixed    | `enhanceAppWithHaptics` never reached the rendered tree, so it did nothing                         |
+| E40 | correctness | high     | fixed    | A TMDB network failure was reported as "Movie/TV not found" with no way to retry                   |
+| E41 | correctness | high     | fixed    | Playback position was never saved (always 0), so Continue Watching never resumed                   |
+| E42 | security    | med      | fixed    | `window.open(url, "_blank")` left `window.opener` writable (reverse tabnabbing)                    |
+| E43 | robustness  | med      | fixed    | Corrupted `localStorage.searchHistory` crashed the search page during render                       |
+| E44 | correctness | med      | fixed    | Movies filters were treated as absent-on-URL, so genre/sort reset (and were wiped) on reload/back  |
+| E45 | correctness | med      | fixed    | The media-preference period selector was accepted and ignored                                      |
+| E46 | a11y        | med      | fixed    | `/movie/:id` had no `<main>`, so the skip link target did not exist                                |
+| E47 | security    | high     | fixed    | Email verification was enforced only in `signIn()`, so any other session path skipped it           |
+| E48 | privacy     | high     | fixed    | Sign-in/sign-up sent the raw email address to Google Analytics and cached it in localStorage       |
+| E49 | security    | med      | fixed    | No App Check, so the public API key allowed scripted account creation and Firestore quota abuse    |
+| E50 | security    | med      | fixed    | `browserLocalPersistence` with no idle bound: a session never expired once established             |
+| E51 | security    | med      | fixed    | Password policy was client-only and the error copy demanded 6 chars where the UI demanded 8        |
+| E52 | tests       | med      | fixed    | Zero automated tests covered any auth flow (gate, redirects, reset, policy, sanitizer)             |
+| E53 | security    | med      | fixed    | Firestore rules could not be deployed from the repo; `FireStoreRules.md` had already drifted       |
+| E54 | correctness | med      | fixed    | `signUp` signed the unverified user in, so every provider ran for an account being bounced         |
+| E55 | ux          | med      | fixed    | A missed verification email was unrecoverable: `sendVerificationEmail` had no caller               |
+| E56 | security    | med      | fixed    | Simkl token was read from an unscoped `simkl_prefs` fallback and never revoked                     |
+| E57 | ux          | low      | fixed    | Unverified sign-in fired the right toast and then "Login Failed – unexpected error"                |
+| E58 | dead code   | low      | fixed    | `linkWithCredential` without re-auth, unreachable because the login page redirects signed-in users |
+| E59 | correctness | low      | fixed    | Popup-blocked fallback toasted "successfully signed in" before the redirect actually completed     |
+| E60 | correctness | low      | fixed    | Email was not trimmed/lower-cased on sign-in or sign-up (forgot-password already did)              |
+| E61 | privacy     | low      | fixed    | Signed-in browsing data (`fdf_watch_history`, analytics queue, search history) survived logout     |
+| E62 | robustness  | low      | fixed    | Nothing rendered until auth resolved, so a stuck listener meant a permanently blank app            |
+| E63 | security    | low      | fixed    | The `from` redirect sanitizer accepted C0 control characters (`"/\t/evil.com"` → external)         |
+| E64 | ux          | low      | fixed    | Enumeration-friendly error copy, indexable auth pages, undocumented Simkl allowlist env vars       |
 
 ---
 
@@ -318,36 +336,163 @@ Scanned `dist/` for key-shaped strings: only the Firebase web API key (public by
 rules + referrer allowlist) and the TMDB v3 key (read by the browser to call TMDB directly) are present.
 The leaked Gemini key and `SIMKL_CLIENT_SECRET` do **not** appear in the bundle.
 
+## Pass 14 — Authentication pipeline (E47–E64)
+
+Scope: auth context, sign-in/sign-up/forgot-password pages, `ProtectedRoute`, Firebase init, Firestore +
+Storage rules, Simkl OAuth, session/token storage, analytics payloads, CI coverage. The credentials
+layer was sound (Firebase-managed, no secrets or tokens in the bundle, no token logging, default-deny
+rules with per-owner scoping, PKCE + HttpOnly state cookie for Simkl); every finding below is about an
+_enforcement boundary_ or a session/UX hole around it.
+
+### E47 — the verification gate was client-side only (high)
+
+`signIn()` checked `emailVerified`, signed out and threw. Nothing else did:
+
+- `onAuthStateChanged` published any user, so a persisted session, a redirect result, or a session that
+  survived a failed `signOut` skipped the gate entirely.
+- The gate cannot be enforced from the browser anyway. The web API key is public (E25), so
+  `POST identitytoolkit…/accounts:signUp` mints an ID token for an unverified account, and
+  `firestore.rules` only tested `request.auth != null`.
+
+Fix: the gate now runs in the `onAuthStateChanged` handler too (any unverified session is ended), and
+`firestore.rules`'s `isAuthenticated()` requires `request.auth.token.email_verified == true`, which also
+gates `isOwner`/`isResourceOwner`/`isRequestOwner` and therefore every collection. `email_verified` is in
+the ID token for password and Google users and absent for anything else, so the rule fails closed.
+
+Owner action: rules ship with `firebase deploy --only firestore:rules` (see E53). Accounts created
+before verification existed are now pushed to the verification flow instead of failing with
+`permission-denied`, because the client gate signs them out first and the login page offers a resend.
+
+### E48 — the email address was sent to Google Analytics (high)
+
+`Login`/`Signup` called `trackEvent({ name: "user_login", params: { method, email } })`. GA4's terms
+forbid PII in event parameters, and `analytics-offline` serialised the same payload into
+`localStorage`. Fix: the call sites send only `method`, and `trackEvent` sanitises every payload through
+`src/lib/analytics-privacy.ts` (sensitive key fragments and address-shaped values). Queued events
+written before the fix are dropped on load instead of replayed.
+
+### E49 — App Check
+
+`firebase/app-check` is initialised right after `initializeApp` (and for the auxiliary auth app) when
+`VITE_RECAPTCHA_SITE_KEY` is set. No-op otherwise, so nothing breaks before the key exists, and a failed
+init warns instead of taking the app down. Vendor Firebase chunk grew 705,711 → 719,941 bytes (+2 %).
+
+Owner action: register the web app in the console, add the debug token printed in local dev, then
+enable enforcement per product. Enforcement is deliberately not automatic — turning it on before the
+app is registered would fail every request.
+
+### E50 — session lifetime (med)
+
+`browserLocalPersistence` + non-expiring refresh tokens meant a session lasted until explicit sign-out.
+Added an idle bound (`src/utils/auth-session.ts`): activity is timestamped at most once a minute, checked
+at mount and every minute, and an expired session is ended with a specific toast. Configurable via
+`VITE_SESSION_IDLE_TIMEOUT_DAYS` (default 30, `0` disables). Keyed on `uid` rather than the `user` object,
+so an hourly token refresh is not mistaken for user activity.
+
+Accepted, not fixed: re-authentication before profile edits and no refresh-token revocation on sign-out.
+The only sensitive mutation the app exposes is display name/photo (there is no change-email or
+change-password UI), and revoking refresh tokens would sign the user out of every other device — a
+different, destructive action than "sign out here".
+
+### E51 — password policy (med)
+
+The validator requires 8 characters plus lower/upper/digit/symbol, while `auth/weak-password` told users
+"at least 6 characters" (Firebase's own floor). The error copy now states the enforced rule, a
+`auth/password-does-not-meet-requirements` mapping was added, and sign-up sets
+`autoComplete="new-password"` so password managers generate instead of suppressing. A test asserts the
+copy and the validator agree.
+
+Owner action: set the matching server-side policy (Firebase console → Authentication → Settings → Password
+policy) so the rule is not only enforced in the UI.
+
+### E52 — coverage (med)
+
+Every auth flow was untested, and the global setup mocks `@/hooks/auth-context` wholesale, which is how
+the gate and the double-toast bug survived. Added `src/hooks/auth-context.test.tsx` (real provider via
+`importActual`: unverified sign-in, auth-state gate, normalisation, single-toast reporting, sign-up off
+the main session, resend, Google redirect/cancel outcomes, idle expiry, logout purge) plus
+`safe-redirect`, `auth-session`, `analytics-privacy` and `password-validation` tests. 77 → 119 tests.
+
+### E53–E54, E56 — session and deployment integrity
+
+- `signUp` created the account on the **main** app, so the unverified user was briefly signed in and every
+  provider ran for them; a failed `signOut` was swallowed. Account creation and verification re-sends now
+  run on a secondary in-memory app (`src/lib/firebase-auth-aux.ts`), so the main session never sees them.
+- Added `firebase.json` + `.firebaserc` + `storage.rules`, so rules are deployable and reviewable. The
+  Storage rules pin writes to `users/{uid}/`, images only, < 5 MB, verified user. `FireStoreRules.md` was a
+  stale duplicate that had already lost the `simklSync` block; it is now a pointer to `firestore.rules`.
+- `user-preferences` no longer reads the device-scoped legacy `simkl_prefs` blob (a stale token from a
+  previous user on the same browser could be adopted by the next account when the cloud read failed).
+  `ProfileEditModal` validates against an explicit MIME allowlist instead of `image/*` (SVG excluded) and
+  derives the storage extension from the type, not the filename.
+
+### E55, E57–E64 — the user-visible tail
+
+- A missed verification email was unrecoverable: `sendVerificationEmail` required an authenticated
+  session and had no caller. Replaced with `resendVerificationEmail(email, password)` (aux app), surfaced
+  on the login page as an inline action that reuses the credentials already typed.
+- Expected errors were re-thrown into the generic catch, so an unverified sign-in toasted "Email Not
+  Verified" _and_ "Login Failed – an unexpected error occurred". Typed `AuthFlowError`s now return from
+  `reportAuthError` without a second toast; tests pin one toast per attempt.
+- Removed the unreachable, non-re-authenticated `linkWithCredential` branch (the login page redirects
+  signed-in users, so `auth.currentUser` was always null there).
+- `signInWithGoogle` now returns `"signed-in" | "redirecting" | "cancelled"`; the popup-blocked fallback
+  no longer toasts success and navigates while the page is being handed to Google.
+- Email is trimmed and lower-cased once, at the context boundary (`utils/auth-input.ts`).
+- Logout purges device-local user data (`fdf_watch_history`, legacy `simkl_prefs`, `searchHistory`, the
+  analytics queue) — `src/utils/local-data-cleanup.ts`.
+- Auth resolution has a 10 s watchdog, so a stuck listener renders the app instead of a blank screen.
+- `sanitizeRedirectPath` resolves the candidate against `window.location.origin` instead of matching a
+  regex; `"/\t/evil.example"` was accepted by `/^\/(?!\/|\\)/` and resolves off-origin.
+- Enumeration-friendly copy softened (`email-already-in-use`, `user-not-found`, `wrong-password` now say
+  "we couldn't sign you in" rather than confirming an account exists); `/login` and `/signup` are
+  `noIndex`; `.env.example` documents `SIMKL_ALLOWED_ORIGINS`, `SIMKL_ALLOWED_REDIRECT_URIS`,
+  `VITE_RECAPTCHA_SITE_KEY` and `VITE_SESSION_IDLE_TIMEOUT_DAYS` — the Simkl endpoints return 403 when the
+  allowlists are unset, and neither was documented.
+
 ---
 
 ## Verification log
 
-| Change              | Check                                                       | Result                                                       |
-| ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| Type gate           | `npm run tsc`                                               | exit 0, both projects                                        |
-| App types           | `tsc -p tsconfig.app.json --noEmit`                         | 0 errors (was 34)                                            |
-| Node types          | `tsc -p tsconfig.node.json --noEmit`                        | 0 errors (was 5)                                             |
-| Lint                | `eslint .`                                                  | 0 errors, 6 pre-existing warnings                            |
-| Build               | `npm run build`                                             | completes; SEO injected for 13 routes                        |
-| Manifest            | `grep 'rel="manifest"' dist/index.html`                     | exactly one, `/manifest.json`                                |
-| PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}` | all present                                                  |
-| Mojibake            | `grep -rn "â€\|Â·\|â†" src/`                                | 0 (was 1)                                                    |
-| Dead dependency     | `grep developer-tools package.json`                         | none                                                         |
-| SEO uniqueness      | Playwright: count canonical/description/title per route     | 1 each (was 2)                                               |
-| SEO after SPA nav   | click Home → Movies, read canonical                         | `…/movie` (was `…/`)                                         |
-| Nested interactives | Playwright: `a button, a a, button button`                  | /movie 0 (was 20), / 0 (was 380)                             |
-| Card interactions   | poster / Play / favourite clicks                            | details / player / stays put                                 |
-| Labels & landmarks  | Playwright sweep of 6 routes                                | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere   |
-| Dependencies        | `npm audit`                                                 | 0 vulnerabilities (was 12 moderate)                          |
-| Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                  | neither present                                              |
-| Movie retry / 404   | Playwright: bogus id vs blocked TMDB, then retry            | "not found" (no retry) vs error + retry loads the movie      |
-| Page state flush    | `vitest` hook test, unmount inside the debounce window      | value persisted (failed before the fix)                      |
-| Stream fetch        | `vitest` hook test, source switched mid-flight              | spinner stays with the newest request                        |
-| Movies filters      | Playwright: change sort, reload, open a card, go back       | "Highest Rated" survives all three                           |
-| Movies URL params   | Playwright: `/movie?genre=28&sort=title`                    | URL wins: Title (A-Z) + Action                               |
-| Corrupted storage   | Playwright: `searchHistory = {"bad":true}`                  | page renders, no errors                                      |
-| Playback progress   | `clampResumeTime` unit tests (4 cases)                      | stale position clamped, unknown duration passed through      |
-| CSP                 | Playwright, 12 routes, exact shipped header                 | 0 violations, 541/541 homepage images, SW registered         |
-| CSP (negative)      | same run without `fonts.googleapis.com` in style-src        | violation reported → allowlist corrected before shipping     |
-| OG card             | `dist/og-image.png` + prerendered/runtime meta              | 1200x630, one og:image + one twitter:image, alt text present |
-| Unused checks       | `tsc --noUnusedLocals --noUnusedParameters`                 | 0 errors, both projects (was 116)                            |
+| Change              | Check                                                          | Result                                                           |
+| ------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Type gate           | `npm run tsc`                                                  | exit 0, both projects                                            |
+| App types           | `tsc -p tsconfig.app.json --noEmit`                            | 0 errors (was 34)                                                |
+| Node types          | `tsc -p tsconfig.node.json --noEmit`                           | 0 errors (was 5)                                                 |
+| Lint                | `eslint .`                                                     | 0 errors, 6 pre-existing warnings                                |
+| Build               | `npm run build`                                                | completes; SEO injected for 13 routes                            |
+| Manifest            | `grep 'rel="manifest"' dist/index.html`                        | exactly one, `/manifest.json`                                    |
+| PWA assets          | `ls dist/{apple-icon-180.png,_headers,sw.js,registerSW.js}`    | all present                                                      |
+| Mojibake            | `grep -rn "â€\|Â·\|â†" src/`                                   | 0 (was 1)                                                        |
+| Dead dependency     | `grep developer-tools package.json`                            | none                                                             |
+| SEO uniqueness      | Playwright: count canonical/description/title per route        | 1 each (was 2)                                                   |
+| SEO after SPA nav   | click Home → Movies, read canonical                            | `…/movie` (was `…/`)                                             |
+| Nested interactives | Playwright: `a button, a a, button button`                     | /movie 0 (was 20), / 0 (was 380)                                 |
+| Card interactions   | poster / Play / favourite clicks                               | details / player / stays put                                     |
+| Labels & landmarks  | Playwright sweep of 6 routes                                   | 0 unlabeled inputs, 0 unnamed buttons, `<main>` everywhere       |
+| Dependencies        | `npm audit`                                                    | 0 vulnerabilities (was 12 moderate)                              |
+| Bundle secrets      | grep `dist/` for Gemini key + SIMKL secret                     | neither present                                                  |
+| Movie retry / 404   | Playwright: bogus id vs blocked TMDB, then retry               | "not found" (no retry) vs error + retry loads the movie          |
+| Page state flush    | `vitest` hook test, unmount inside the debounce window         | value persisted (failed before the fix)                          |
+| Stream fetch        | `vitest` hook test, source switched mid-flight                 | spinner stays with the newest request                            |
+| Movies filters      | Playwright: change sort, reload, open a card, go back          | "Highest Rated" survives all three                               |
+| Movies URL params   | Playwright: `/movie?genre=28&sort=title`                       | URL wins: Title (A-Z) + Action                                   |
+| Corrupted storage   | Playwright: `searchHistory = {"bad":true}`                     | page renders, no errors                                          |
+| Playback progress   | `clampResumeTime` unit tests (4 cases)                         | stale position clamped, unknown duration passed through          |
+| CSP                 | Playwright, 12 routes, exact shipped header                    | 0 violations, 541/541 homepage images, SW registered             |
+| CSP (negative)      | same run without `fonts.googleapis.com` in style-src           | violation reported → allowlist corrected before shipping         |
+| OG card             | `dist/og-image.png` + prerendered/runtime meta                 | 1200x630, one og:image + one twitter:image, alt text present     |
+| Unused checks       | `tsc --noUnusedLocals --noUnusedParameters`                    | 0 errors, both projects (was 116)                                |
+| Auth gate (client)  | `auth-context.test.tsx`: unverified sign-in + auth-state event | session ended, `signOut` called, one toast                       |
+| Auth gate (server)  | `firestore.rules`: `email_verified` guard, brace balance       | guard on `isAuthenticated()`, 37/37 braces, `simklSync` kept     |
+| Analytics PII       | `analytics-privacy.test.ts` (10 cases)                         | email/token/address-shaped values dropped; queued replays purged |
+| Redirect sanitiser  | `safe-redirect.test.ts` incl. `"/\t/evil.example"`             | off-origin results 0 (was 1)                                     |
+| Session idle bound  | `auth-session.test.ts` + provider test with 40-day marker      | session ended, marker cleared                                    |
+| Password policy     | `password-validation.test.ts`                                  | copy and validator both require 8 chars + 4 classes              |
+| Toast count         | `auth-context.test.tsx` asserts `toast` call count             | exactly 1 per attempt (was 2 for unverified sign-in)             |
+| Sign-up session     | `auth-context.test.tsx`: `createUnverifiedAccount` path        | main auth never signs in; no provider runs                       |
+| Logout purge        | `auth-context.test.tsx`: device data + queue                   | `fdf_watch_history` and activity marker removed                  |
+| Auth tests          | `vitest run`                                                   | 119/119 pass (was 77, 0 auth)                                    |
+| Auth type gate      | `npm run tsc`, `eslint .`, `prettier --check .`                | exit 0 · 0 errors / 6 pre-existing warnings · clean              |
+| Auth build          | `npm run build` + `bundle:size`                                | ok, 110 chunks / 2795 KiB; firebase chunk +2 % (App Check)       |
+| Rules deployable    | `firebase.json`, `.firebaserc`, `storage.rules` present        | `firebase deploy --only firestore:rules,storage` resolves        |

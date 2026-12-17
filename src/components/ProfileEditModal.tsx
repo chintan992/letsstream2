@@ -23,6 +23,22 @@ interface ProfileEditModalProps {
   onClose: () => void;
 }
 
+/**
+ * Upload constraints, mirrored by `storage.rules`.
+ *
+ * `image/*` used to be accepted, which included `image/svg+xml` — an SVG is a
+ * document that can carry script, and it was being written to a bucket path
+ * derived from the user's filename. Both the type list and the extension are now
+ * fixed here, and the rules reject anything else server-side.
+ */
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
 const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
   isOpen,
   onClose,
@@ -48,7 +64,7 @@ const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
     try {
       let photoURL = user.photoURL ?? undefined;
       if (photoFile) {
-        const ext = photoFile.name.split(".").pop() || "jpg";
+        const ext = ALLOWED_IMAGE_TYPES[photoFile.type] ?? "jpg";
         const storageRef = ref(storage, `users/${user.uid}/profile.${ext}`);
         const snapshot = await uploadBytes(storageRef, photoFile);
         photoURL = await getDownloadURL(snapshot.ref);
@@ -81,20 +97,22 @@ const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!ALLOWED_IMAGE_TYPES[file.type]) {
       toast({
         title: "Invalid file",
-        description: "Please select an image file.",
+        description: "Please select a JPEG, PNG, WebP or GIF image.",
         variant: "destructive",
       });
+      e.target.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_PHOTO_BYTES) {
       toast({
         title: "File too large",
         description: "Photo must be under 5 MB.",
         variant: "destructive",
       });
+      e.target.value = "";
       return;
     }
     setPhotoFile(file);
@@ -150,7 +168,7 @@ const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 onChange={handleFileChange}
               />

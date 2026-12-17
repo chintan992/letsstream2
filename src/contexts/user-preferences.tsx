@@ -151,7 +151,12 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
             "Please make sure you're signed in and try again. If the problem persists, try signing out and back in.",
           variant: "destructive",
         });
-        // Set default preferences in memory even if save fails
+        // Set default preferences in memory even if save fails.
+        // NOTE: this used to also read a `simkl_prefs` blob out of localStorage
+        // and adopt its `simklToken`. That key was never scoped to a user, so on
+        // a shared browser a stale token from whoever used the device last could
+        // be attached to the account signing in now. The token lives in Firestore
+        // and nowhere else; a cloud read failure is reported, not papered over.
         const fallbackPrefs: UserPreferences = {
           user_id: user.uid,
           isWatchHistoryEnabled: true,
@@ -161,19 +166,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
           updated_at: new Date().toISOString(),
           isSimklEnabled: false,
         };
-
-        try {
-          const localSimkl = localStorage.getItem("simkl_prefs");
-          if (localSimkl) {
-            const parsed = JSON.parse(localSimkl);
-            fallbackPrefs.isSimklEnabled = parsed.isSimklEnabled ?? false;
-            if (typeof parsed.simklToken === "string") {
-              fallbackPrefs.simklToken = parsed.simklToken;
-            }
-          }
-        } catch (e) {
-          console.warn("Local storage access blocked or failed in fallback", e);
-        }
 
         setUserPreferences(fallbackPrefs);
       } finally {
@@ -233,8 +225,9 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       await setDoc(userPrefsRef, updatedPreferences);
       setUserPreferences(updatedPreferences);
 
-      // Simkl preferences are now primarily cloud-based (Firestore).
-      // localStorage is used as a read-only fallback when Firestore fails.
+      // Simkl preferences are cloud-only (Firestore). The device-local fallback
+      // was removed: it was keyed by device, not by user, and could hand a
+      // previous user's Simkl token to the next account to sign in.
 
       toast({
         title: "Preferences updated",

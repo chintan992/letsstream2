@@ -1,94 +1,30 @@
-rules_version = '2';
-service cloud.firestore {
-match /databases/{database}/documents {
-// --- Helper Functions ---
+# Firestore security rules
 
-    // Check if user is signed in
-    function isAuthenticated() {
-      return request.auth != null;
-    }
+The rules live in [`firestore.rules`](./firestore.rules). That file is the single source of truth and
+is what `firebase.json` deploys:
 
-    // Check if the user is accessing their own user document (where docId == userId)
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
+```bash
+firebase deploy --only firestore:rules
+```
 
-    // Check if the resource's user_id field matches the current user
-    function isResourceOwner() {
-      return isAuthenticated() && resource.data.user_id == request.auth.uid;
-    }
+This document used to hold a full copy of the rules. The copy drifted: it never gained the `simklSync`
+match block, so anyone who deployed from here would have silently broken Simkl sync, and the two files
+described different security postures with no way to tell which was live. Do not paste the rules back
+into this file — link to it, or add the note to `ENGINEERING_AUDIT_LEDGER.md`.
 
-    // Check if the new data's user_id field matches the current user
-    function isRequestOwner() {
-      return isAuthenticated() && request.resource.data.user_id == request.auth.uid;
-    }
+## What the rules enforce
 
-    // --- User Profiles & Preferences ---
+| Collection(s)                                                                       | Rule                                                                   |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `users`, `userPreferences`, `mediaPreferences`, `featureNotifications`, `simklSync` | owner only, keyed by `{userId}` in the path                            |
+| `watchHistory`, `favorites`, `watchlist`                                            | read/delete by `user_id`; create/update must also keep `user_id` equal |
+| anything else                                                                       | denied by the catch-all `allow read, write: if false`                  |
 
-    match /users/{userId} {
-      allow read, write: if isOwner(userId);
-    }
+`isAuthenticated()` requires `request.auth.token.email_verified == true` on top of `request.auth != null`.
+The app never publishes an unverified session, but the check exists in the browser only, and the public
+Firebase API key allows a token to be minted for an unverified account through the REST API. The rule is
+what actually stops that account from touching data.
 
-    // User Preferences (supports both collection names just in case)
-    match /userPreferences/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-    // Deprecated/Alternate spelling support
-    match /user-preferences/{userId} {
-      allow read, write: if isOwner(userId);
-    }
+## Indexes
 
-    match /feature-notifications/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-    match /featureNotifications/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-
-    match /media-preferences/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-    match /mediaPreferences/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-
-    match /users/{userId}/watchlist/{document=**} {
-      allow read, write: if isOwner(userId);
-    }
-
-    match /users/{userId}/history/{document=**} {
-      allow read, write: if isOwner(userId);
-    }
-
-    // --- Media Collections (Watch History, Favorites, Watchlist) ---
-    // These collections use a generated ID (or media ID), so we check the 'user_id' field.
-
-    match /watchHistory/{documentId} {
-      allow read: if isResourceOwner();
-      allow create: if isRequestOwner();
-      allow update: if isResourceOwner() && isRequestOwner();
-      allow delete: if isResourceOwner();
-    }
-
-    match /favorites/{documentId} {
-      allow read: if isResourceOwner();
-      allow create: if isRequestOwner();
-      allow update: if isResourceOwner() && isRequestOwner();
-      allow delete: if isResourceOwner();
-    }
-
-    match /watchlist/{documentId} {
-      allow read: if isResourceOwner();
-      allow create: if isRequestOwner();
-      allow update: if isResourceOwner() && isRequestOwner();
-      allow delete: if isResourceOwner();
-    }
-
-    // --- Default Deny ---
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-}
-}
+`firestore.indexes.json` is deployed by the same command (`--only firestore:indexes`).

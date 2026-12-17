@@ -80,11 +80,16 @@ vi.mock("firebase/auth", () => ({
   signInWithEmailAndPassword: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),
+  signInWithRedirect: vi.fn(),
+  getRedirectResult: vi.fn().mockResolvedValue(null),
   GoogleAuthProvider: vi.fn(),
   signOut: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
   sendEmailVerification: vi.fn(),
-  onAuthStateChanged: vi.fn((_auth, callback) => callback(null)),
+  onAuthStateChanged: vi.fn((_auth, callback: (user: null) => void) => {
+    callback(null);
+    return () => undefined;
+  }),
 }));
 
 vi.mock("firebase/firestore", () => ({
@@ -202,7 +207,7 @@ vi.mock("@/hooks/auth-context", () => ({
     signInWithGoogle: vi.fn(),
     logout: vi.fn(),
     resetPassword: vi.fn(),
-    sendVerificationEmail: vi.fn(),
+    resendVerificationEmail: vi.fn(),
   }),
   AuthProvider: ({ children }: { children: React.ReactNode }) =>
     React.createElement(React.Fragment, null, children),

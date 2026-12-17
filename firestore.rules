@@ -2,10 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // --- Helper Functions ---
-    
-    // Check if user is signed in
+
+    // Signed in *and* verified.
+    //
+    // The app refuses to sign unverified accounts in, but that check lives in
+    // the browser: the public API key lets anyone mint a token for an
+    // unverified account straight against the Identity Toolkit REST API, and any
+    // session obtained another way (persisted, redirected, a failed sign-out)
+    // would skip it. Asserting the claim here makes verification a server-side
+    // rule instead of a UI convention. `email_verified` is present in the ID
+    // token for password and Google users alike, and absent for providers that
+    // do not verify an address, so the comparison fails closed.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
     
     // Check if the user is accessing their own user document (where docId == userId)

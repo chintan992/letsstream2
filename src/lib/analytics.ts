@@ -1,6 +1,7 @@
 import { logEvent, setCurrentScreen } from "firebase/analytics";
 import { getAnalyticsInstance } from "./firebase";
 import { offlineQueue } from "./analytics-offline";
+import { sanitizeAnalyticsParams } from "./analytics-privacy";
 
 // Cache for analytics events to prevent duplicate submissions
 const analyticsCache = new Map<string, number>();
@@ -72,7 +73,10 @@ export const trackEvent = async ({
   name: string;
   params?: AnalyticsParams;
 }) => {
-  const cacheKey = `${name}-${JSON.stringify(params)}`;
+  // Never forward PII (email, tokens, phone numbers) to Analytics. See
+  // src/lib/analytics-privacy.ts for why this is enforced here.
+  const safeParams = sanitizeAnalyticsParams(params);
+  const cacheKey = `${name}-${JSON.stringify(safeParams)}`;
   const now = Date.now();
   const lastTracked = analyticsCache.get(cacheKey);
 
@@ -89,7 +93,7 @@ export const trackEvent = async ({
 
     analyticsCache.set(cacheKey, now);
     await logEvent(analytics, name, {
-      ...params,
+      ...safeParams,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -98,7 +102,7 @@ export const trackEvent = async ({
     offlineQueue.addToQueue({
       name,
       params: {
-        ...params,
+        ...safeParams,
         timestamp: new Date().toISOString(),
       },
     });

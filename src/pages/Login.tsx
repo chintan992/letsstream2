@@ -5,6 +5,8 @@ import {
 } from "@/utils/haptic-feedback";
 import { useNavigate, useLocation, Link, Navigate } from "react-router-dom";
 import { trackEvent } from "@/lib/analytics";
+import { EmailNotVerifiedError } from "@/utils/auth-errors";
+import { sanitizeRedirectPath } from "@/utils/safe-redirect";
 import { useAuth } from "@/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,33 +26,57 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { signIn, signInWithGoogle, user, loading } = useAuth();
+  // Set when the credentials were valid but the address is not verified yet.
+  // Holding the address lets the user get a fresh link without re-typing it.
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const { signIn, signInWithGoogle, resendVerificationEmail, user, loading } =
+    useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   // Set by ProtectedRoute so a sign-in returns to the page that sent us here.
-  // Only same-origin absolute paths are honoured: a `//evil.com` or
-  // `https://evil.com` value would otherwise be handed straight to navigate().
+  // `sanitizeRedirectPath` resolves the value and rejects anything that does not
+  // land back on this origin (`//evil.com`, `\evil.com`, control-character
+  // tricks that WHATWG URL parsing would otherwise collapse into an off-site
+  // host).
   const requested = (location.state as { from?: string } | null)?.from;
-  const redirectTo =
-    requested && /^\/(?!\/|\\)/.test(requested) ? requested : "/";
+  const redirectTo = sanitizeRedirectPath(requested, window.location.origin);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     triggerHapticFeedback(20);
     setIsLoading(true);
+    setUnverifiedEmail(null);
     try {
       await signIn(email, password);
       triggerSuccessHaptic();
+      // The method is the useful signal; the address is PII and must not be
+      // sent to Analytics (GA4 prohibits it in event parameters).
       await trackEvent({
         name: "user_login",
         params: {
           method: "email",
-          email,
         },
       });
       navigate(redirectTo, { replace: true });
     } catch (error: unknown) {
-      // Error toast is handled by AuthProvider
+      // Error toast is handled by AuthProvider. The unverified case gets an
+      // inline recovery action instead, because the toast disappears.
+      if (error instanceof EmailNotVerifiedError) {
+        setUnverifiedEmail(error.email);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const target = unverifiedEmail ?? email;
+    triggerHapticFeedback(20);
+    setIsLoading(true);
+    try {
+      await resendVerificationEmail(target, password);
+    } catch {
+      // Toast is handled by AuthProvider.
     } finally {
       setIsLoading(false);
     }
@@ -60,7 +86,12 @@ export default function Login() {
     triggerHapticFeedback(20);
     setIsLoading(true);
     try {
-      await signInWithGoogle();
+      const outcome = await signInWithGoogle();
+      // "redirecting" means the popup was blocked and the browser is about to
+      // be handed to Google; "cancelled" means a newer popup superseded this
+      // one. Neither is a sign-in, so neither should toast or navigate.
+      if (outcome !== "signed-in") return;
+
       await trackEvent({
         name: "user_login",
         params: {
@@ -85,6 +116,7 @@ export default function Login() {
       <SEO
         title="Sign In"
         description="Sign in to Let's Stream to access your watch history, watchlist, and personalized recommendations."
+        noIndex={true}
       />
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
@@ -120,6 +152,29 @@ export default function Login() {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Signing in..." : "Sign in"}
             </Button>
+            {unverifiedEmail && (
+              <div
+                className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100"
+                role="alert"
+              >
+                <p>
+                  <strong>{unverifiedEmail}</strong> still needs to be verified.
+                </p>
+                <p className="text-amber-100/80">
+                  Check your inbox and spam folder, or send a new link. Your
+                  password above is used to confirm it is your account.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleResendVerification}
+                  disabled={isLoading || password.length === 0}
+                >
+                  Resend verification email
+                </Button>
+              </div>
+            )}
             <div className="text-center text-sm">
               <Link
                 to="/forgot-password"
