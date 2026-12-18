@@ -141,9 +141,20 @@ export function useEpisodeNavigation(
     !!nextSeasonEpisodes && nextSeasonEpisodes.length > 0;
   const hasNextSeason = nextSeasonNumber !== null && nextSeasonHasEpisodes;
 
+  const goToNextSeason = () => {
+    const firstEpisode = nextSeasonEpisodes?.[0];
+    if (mediaType !== "tv" || !id || !nextSeasonNumber || !firstEpisode) {
+      return;
+    }
+    navigate(
+      `/watch/tv/${id}/${nextSeasonNumber}/${firstEpisode.episode_number}`
+    );
+  };
+
   return {
     goToNextEpisode,
     goToPreviousEpisode,
+    goToNextSeason,
     hasNextSeason,
     nextSeasonNumber,
     nextSeasonHasEpisodes,

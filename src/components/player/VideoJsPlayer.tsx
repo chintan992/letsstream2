@@ -95,6 +95,7 @@ const VideoJsPlayer = ({
   const stallTimerId = useRef<number | null>(null);
   const { ready: playerReady, activeSubtitleIndex } = playerState;
   const qualityRef = useRef<HTMLDivElement>(null);
+  const shortcutsRef = useRef<HTMLDivElement>(null);
   // The init effect runs once, so read the callback through a ref instead of
   // adding it to the dependency list (which would re-create the player).
   const onProgressRef = useRef(onProgress);
@@ -104,6 +105,7 @@ const VideoJsPlayer = ({
 
   const [isSubtitleOpen, setIsSubtitleOpen] = useState(false);
   const subtitleRef = useRef<HTMLDivElement>(null);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   // Audio Tracks
   const [audioTracks, setAudioTracks] = useState<
@@ -112,6 +114,12 @@ const VideoJsPlayer = ({
   const [activeAudioTrackIndex, setActiveAudioTrackIndex] = useState<number>(0);
   const [isAudioOpen, setIsAudioOpen] = useState(false);
   const audioRef = useRef<HTMLDivElement>(null);
+  const isControlsPinned =
+    isQualityOpen || isSubtitleOpen || isAudioOpen || isShortcutsOpen;
+  const isControlsPinnedRef = useRef(false);
+  useEffect(() => {
+    isControlsPinnedRef.current = isControlsPinned;
+  }, [isControlsPinned]);
 
   // Chromecast
   const {
@@ -130,8 +138,12 @@ const VideoJsPlayer = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [seekIndicator, setSeekIndicator] = useState<string | null>(null);
+  const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekIndicatorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shortcutFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [buffered, setBuffered] = useState(0);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
@@ -144,16 +156,32 @@ const VideoJsPlayer = ({
     setShowControls(true);
     if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
     hideControlsTimer.current = setTimeout(() => {
-      if (isPlaying && !isQualityOpen && !isSubtitleOpen && !isAudioOpen)
+      if (
+        playerRef.current &&
+        !playerRef.current.paused() &&
+        !isControlsPinnedRef.current
+      ) {
         setShowControls(false);
+      }
     }, 3000);
-  }, [isPlaying, isQualityOpen, isSubtitleOpen, isAudioOpen]);
+  }, []);
 
   // Show seek indicator briefly
   const flashSeekIndicator = useCallback((text: string) => {
     setSeekIndicator(text);
     if (seekIndicatorTimer.current) clearTimeout(seekIndicatorTimer.current);
     seekIndicatorTimer.current = setTimeout(() => setSeekIndicator(null), 800);
+  }, []);
+
+  const showShortcutFeedback = useCallback((message: string) => {
+    setShortcutFeedback(message);
+    if (shortcutFeedbackTimer.current) {
+      clearTimeout(shortcutFeedbackTimer.current);
+    }
+    shortcutFeedbackTimer.current = setTimeout(
+      () => setShortcutFeedback(null),
+      1000
+    );
   }, []);
 
   // Close dropdowns on outside click
@@ -173,6 +201,12 @@ const VideoJsPlayer = ({
       }
       if (audioRef.current && !audioRef.current.contains(e.target as Node)) {
         setIsAudioOpen(false);
+      }
+      if (
+        shortcutsRef.current &&
+        !shortcutsRef.current.contains(e.target as Node)
+      ) {
+        setIsShortcutsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -424,8 +458,20 @@ const VideoJsPlayer = ({
       mountNode?.querySelectorAll("video-js").forEach(node => node.remove());
       if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
       if (seekIndicatorTimer.current) clearTimeout(seekIndicatorTimer.current);
+      if (shortcutFeedbackTimer.current) {
+        clearTimeout(shortcutFeedbackTimer.current);
+      }
       if (stallTimerId.current) clearTimeout(stallTimerId.current);
     };
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!containerRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      containerRef.current.requestFullscreen();
+    }
   }, []);
 
   // Keyboard shortcuts
@@ -435,6 +481,14 @@ const VideoJsPlayer = ({
       // Don't capture keys while the user is typing, and don't steal Space or
       // the arrow keys from a focused button/link/menu item: preventDefault
       // here made those controls unusable and stopped arrow-key page scroll.
+      if (e.key === "Escape") {
+        setIsQualityOpen(false);
+        setIsSubtitleOpen(false);
+        setIsAudioOpen(false);
+        setIsShortcutsOpen(false);
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       if (
         target instanceof HTMLInputElement ||
@@ -453,7 +507,9 @@ const VideoJsPlayer = ({
       switch (e.key) {
         case " ":
         case "k":
+        case "K":
           e.preventDefault();
+          showShortcutFeedback(player.paused() ? "Play" : "Pause");
           if (player.paused()) player.play();
           else player.pause();
           showControlsTemporarily();
@@ -463,47 +519,69 @@ const VideoJsPlayer = ({
           player.currentTime(
             Math.min((player.currentTime() || 0) + 10, player.duration() || 0)
           );
-          flashSeekIndicator("+10s");
+          showShortcutFeedback("Seek forward 10 seconds");
           showControlsTemporarily();
           break;
         case "ArrowLeft":
           e.preventDefault();
           player.currentTime(Math.max((player.currentTime() || 0) - 10, 0));
-          flashSeekIndicator("-10s");
+          showShortcutFeedback("Seek back 10 seconds");
           showControlsTemporarily();
           break;
-        case "ArrowUp":
+        case "ArrowUp": {
           e.preventDefault();
-          player.volume(Math.min((player.volume() || 0) + 0.1, 1));
+          const volume = Math.min((player.volume() || 0) + 0.1, 1);
+          player.volume(volume);
+          showShortcutFeedback(`Volume ${Math.round(volume * 100)}%`);
           showControlsTemporarily();
           break;
-        case "ArrowDown":
+        }
+        case "ArrowDown": {
           e.preventDefault();
-          player.volume(Math.max((player.volume() || 0) - 0.1, 0));
+          const volume = Math.max((player.volume() || 0) - 0.1, 0);
+          player.volume(volume);
+          showShortcutFeedback(`Volume ${Math.round(volume * 100)}%`);
           showControlsTemporarily();
           break;
+        }
         case "m":
-        case "M":
-          player.muted(!player.muted());
+        case "M": {
+          const willMute = !player.muted();
+          player.muted(willMute);
+          showShortcutFeedback(willMute ? "Mute" : "Unmute");
           showControlsTemporarily();
           break;
+        }
         case "f":
         case "F":
           e.preventDefault();
+          showShortcutFeedback(isFullscreen ? "Exit fullscreen" : "Fullscreen");
           toggleFullscreen();
           break;
         case "c":
         case "C":
           // Toggle subtitles on/off
           if (currentSubtitles.length > 0) {
-            if (activeSubtitleIndex >= 0) {
-              handleSubtitleChange(-1);
-            } else {
-              const defaultIdx = currentSubtitles.findIndex(s => s.default);
-              handleSubtitleChange(defaultIdx >= 0 ? defaultIdx : 0);
-            }
+            const subtitleIndex =
+              activeSubtitleIndex >= 0
+                ? -1
+                : Math.max(
+                    currentSubtitles.findIndex(s => s.default),
+                    0
+                  );
+            handleSubtitleChange(subtitleIndex);
+            showShortcutFeedback(
+              subtitleIndex < 0
+                ? "Subtitles off"
+                : `Subtitles: ${currentSubtitles[subtitleIndex]?.label ?? "on"}`
+            );
             showControlsTemporarily();
           }
+          break;
+        case "?":
+          e.preventDefault();
+          setIsShortcutsOpen(open => !open);
+          showControlsTemporarily();
           break;
         case "0":
         case "1":
@@ -517,6 +595,7 @@ const VideoJsPlayer = ({
         case "9": {
           const pct = parseInt(e.key) / 10;
           player.currentTime(pct * (player.duration() || 0));
+          showShortcutFeedback(`Jump to ${pct * 100}%`);
           showControlsTemporarily();
           break;
         }
@@ -529,7 +608,9 @@ const VideoJsPlayer = ({
   }, [
     playerReady,
     showControlsTemporarily,
-    flashSeekIndicator,
+    showShortcutFeedback,
+    isFullscreen,
+    toggleFullscreen,
     activeSubtitleIndex,
     currentSubtitles,
   ]);
@@ -567,15 +648,6 @@ const VideoJsPlayer = ({
     },
     [flashSeekIndicator, showControlsTemporarily]
   );
-
-  const toggleFullscreen = useCallback(() => {
-    if (!containerRef.current) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      containerRef.current.requestFullscreen();
-    }
-  }, []);
 
   const handleVolumeChange = useCallback((newVol: number) => {
     if (!playerRef.current) return;
@@ -740,10 +812,10 @@ const VideoJsPlayer = ({
   return (
     <div
       ref={containerRef}
-      className="group relative overflow-hidden rounded-xl bg-black shadow-2xl"
+      className="group relative overflow-hidden rounded-md bg-black"
       onMouseMove={showControlsTemporarily}
       onMouseLeave={() => {
-        if (isPlaying) setShowControls(false);
+        if (isPlaying && !isControlsPinnedRef.current) setShowControls(false);
       }}
       style={{ aspectRatio: isFullscreen ? undefined : "16/9" }}
     >
@@ -790,6 +862,23 @@ const VideoJsPlayer = ({
           </button>
         </div>
       )}
+
+      {/* Brief feedback for keyboard shortcut actions */}
+      <AnimatePresence>
+        {shortcutFeedback && (
+          <m.div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            initial={{ opacity: 0, y: -4, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            className="pointer-events-none absolute left-1/2 top-4 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/15 bg-[#101014]/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md"
+          >
+            {shortcutFeedback}
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {/* Seek indicator overlay */}
       <AnimatePresence>
@@ -840,18 +929,23 @@ const VideoJsPlayer = ({
       {/* Custom Controls Bar */}
       <m.div
         initial={false}
-        animate={{ opacity: showControls || !isPlaying ? 1 : 0 }}
-        transition={{ duration: 0.25 }}
-        className="absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pb-3 pt-12"
+        animate={{
+          opacity: showControls || !isPlaying || isControlsPinned ? 1 : 0,
+          pointerEvents:
+            showControls || !isPlaying || isControlsPinned ? "auto" : "none",
+        }}
+        transition={{ duration: 0.2 }}
+        className="absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/95 px-2 pb-2 pt-0 shadow-[0_-10px_30px_rgba(0,0,0,0.24)] backdrop-blur-sm sm:px-4 sm:pb-3"
       >
         {/* Progress bar */}
         <div
           ref={progressBarRef}
-          className="group/progress mb-2 h-1.5 cursor-pointer rounded-full bg-white/20 transition-all hover:h-2.5"
+          className="group/progress relative -mx-2 mb-1 h-1 cursor-pointer rounded-none bg-white/15 transition-[height] hover:h-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:-mx-4"
           role="slider"
           tabIndex={0}
           aria-label="Video progress"
           aria-valuenow={Math.round(progress)}
+          aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
           aria-valuemin={0}
           aria-valuemax={100}
           onClick={handleProgressClick}
@@ -887,16 +981,16 @@ const VideoJsPlayer = ({
         >
           {/* Buffered */}
           <div
-            className="absolute h-full rounded-full bg-white/30"
+            className="absolute h-full rounded-full bg-white/25"
             style={{ width: `${bufferProgress}%` }}
           />
           {/* Progress */}
           <div
-            className="relative h-full rounded-full bg-white transition-all"
+            className="relative h-full rounded-none bg-accent transition-[width]"
             style={{ width: `${progress}%` }}
           >
             {/* Thumb */}
-            <div className="absolute -right-1.5 -top-0.5 h-3 w-3 rounded-full bg-white opacity-0 shadow-lg transition-opacity group-hover/progress:opacity-100" />
+            <div className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-accent opacity-0 ring-2 ring-white transition-opacity group-focus-within/progress:opacity-100 group-hover/progress:opacity-100" />
           </div>
         </div>
 
@@ -905,93 +999,509 @@ const VideoJsPlayer = ({
             box and could not be tapped. Volume and Cast are hidden on phones
             (the OS owns both), the remaining time is dropped, and every icon
             button gets a 44px target. */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          {/* Play/Pause */}
-          <button
-            onClick={togglePlay}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
-            aria-label={isPlaying ? "Pause" : "Play"}
-          >
-            {isPlaying ? (
-              <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
-              </svg>
-            ) : (
-              <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            )}
-          </button>
-
-          {/* Rewind 10s */}
-          <button
-            onClick={() => seekBy(-10)}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white max-[359px]:hidden"
-            aria-label="Rewind 10 seconds"
-          >
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.8}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.334 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"
-              />
-            </svg>
-          </button>
-
-          {/* Forward 10s */}
-          <button
-            onClick={() => seekBy(10)}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white max-[359px]:hidden"
-            aria-label="Forward 10 seconds"
-          >
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.8}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"
-              />
-            </svg>
-          </button>
-
-          {/* Volume */}
-          <div className="group/vol hidden items-center gap-1 sm:flex">
+        <div className="flex flex-wrap items-center justify-between gap-1 sm:flex-nowrap sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
+            {/* Play/Pause */}
             <button
-              onClick={toggleMute}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-              aria-label={isMuted ? "Unmute" : "Mute"}
+              onClick={togglePlay}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.035] text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              aria-label={isPlaying ? "Pause" : "Play"}
             >
-              {isMuted || volume === 0 ? (
+              {isPlaying ? (
                 <svg
                   className="h-5 w-5"
-                  fill="none"
+                  fill="currentColor"
                   viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
-                  />
+                  <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
                 </svg>
-              ) : volume < 0.5 ? (
+              ) : (
+                <svg
+                  className="h-5 w-5"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              )}
+            </button>
+
+            {/* Rewind 10s */}
+            <button
+              onClick={() => seekBy(-10)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 max-[359px]:hidden"
+              aria-label="Rewind 10 seconds"
+            >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.334 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"
+                />
+              </svg>
+            </button>
+
+            {/* Forward 10s */}
+            <button
+              onClick={() => seekBy(10)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 max-[359px]:hidden"
+              aria-label="Forward 10 seconds"
+            >
+              <svg
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"
+                />
+              </svg>
+            </button>
+
+            {/* Volume */}
+            <div className="group/vol hidden items-center gap-1 sm:flex">
+              <button
+                onClick={toggleMute}
+                className="flex h-11 w-11 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label={isMuted ? "Unmute" : "Mute"}
+              >
+                {isMuted || volume === 0 ? (
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
+                    />
+                  </svg>
+                ) : volume < 0.5 ? (
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                    />
+                  </svg>
+                )}
+              </button>
+              <div className="flex w-0 items-center overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover/vol:w-24 group-hover/vol:opacity-100">
+                <div className="relative flex h-8 w-24 items-center px-1">
+                  {/* Track background */}
+                  <div className="absolute left-1 right-1 h-1 rounded-full bg-white/20" />
+                  {/* Track fill */}
+                  <div
+                    className="absolute left-1 h-1 rounded-full bg-white"
+                    style={{ width: `${(isMuted ? 0 : volume) * (96 - 8)}px` }}
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={isMuted ? 0 : volume}
+                    onChange={e =>
+                      handleVolumeChange(parseFloat(e.target.value))
+                    }
+                    className="relative z-10 h-1 w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md"
+                    aria-label="Volume"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Time display */}
+            <div className="ml-1 shrink-0 select-none whitespace-nowrap text-[11px] font-medium tabular-nums text-white/70 sm:text-xs">
+              <span className="text-white">{formatTime(currentTime)}</span>
+              <span className="mx-1 hidden text-white/40 min-[420px]:inline">
+                /
+              </span>
+              <span className="hidden min-[420px]:inline">
+                {formatTime(duration)}
+              </span>
+              <span className="ml-2 hidden text-white/60 sm:inline">
+                -{formatTime(remaining)}
+              </span>
+            </div>
+          </div>
+          <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto sm:flex-1 sm:gap-1">
+            {/* Audio selector */}
+            {audioTracks.length > 1 && (
+              <div ref={audioRef} className="relative">
+                <button
+                  onClick={() => setIsAudioOpen(!isAudioOpen)}
+                  aria-expanded={isAudioOpen}
+                  className={`flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    isAudioOpen
+                      ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
+                      : "border-white/10 bg-white/5 text-white/90"
+                  }`}
+                  aria-label="Select audio track"
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
+                    />
+                  </svg>
+                  Audio
+                </button>
+
+                <AnimatePresence>
+                  {isAudioOpen && (
+                    <m.div
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 5 }}
+                      className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
+                    >
+                      {audioTracks.map((track, index) => (
+                        <button
+                          key={track.id || index}
+                          onClick={() => handleAudioChange(index)}
+                          className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
+                            index === activeAudioTrackIndex
+                              ? "bg-white/10 text-white"
+                              : "text-white/70"
+                          }`}
+                        >
+                          <span className="font-medium">{track.label}</span>
+                          {index === activeAudioTrackIndex && (
+                            <svg
+                              className="h-3 w-3 text-blue-400"
+                              fill="currentColor"
+                              viewBox="0 0 20 20"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {/* Subtitle selector */}
+            {hasSubtitles && (
+              <div ref={subtitleRef} className="relative">
+                <button
+                  onClick={() => setIsSubtitleOpen(!isSubtitleOpen)}
+                  aria-expanded={isSubtitleOpen}
+                  className={`flex min-h-11 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+                    activeSubtitleIndex >= 0
+                      ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
+                      : "border-white/10 bg-white/5 text-white/90"
+                  }`}
+                  aria-label="Select subtitles"
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
+                    />
+                  </svg>
+                  CC
+                </button>
+
+                <AnimatePresence>
+                  {isSubtitleOpen && (
+                    <m.div
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 5 }}
+                      className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
+                    >
+                      {/* Off option */}
+                      <button
+                        onClick={() => handleSubtitleChange(-1)}
+                        className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
+                          activeSubtitleIndex === -1
+                            ? "bg-white/10 text-white"
+                            : "text-white/70"
+                        }`}
+                      >
+                        <span className="font-medium">Off</span>
+                        {activeSubtitleIndex === -1 && (
+                          <svg
+                            className="h-3 w-3 text-blue-400"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                      {currentSubtitles.map((sub, index) => (
+                        <button
+                          key={sub.url}
+                          onClick={() => handleSubtitleChange(index)}
+                          className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
+                            index === activeSubtitleIndex
+                              ? "bg-white/10 text-white"
+                              : "text-white/70"
+                          }`}
+                        >
+                          <span className="font-medium">{sub.label}</span>
+                          {index === activeSubtitleIndex && (
+                            <svg
+                              className="h-3 w-3 text-blue-400"
+                              fill="currentColor"
+                              viewBox="0 0 20 20"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {/* Quality selector */}
+            {links.length > 1 && (
+              <div ref={qualityRef} className="relative">
+                <button
+                  onClick={() => setIsQualityOpen(!isQualityOpen)}
+                  aria-expanded={isQualityOpen}
+                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  aria-label="Select quality"
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                  <span className="hidden min-[420px]:inline">
+                    {currentLink.label}
+                  </span>
+                </button>
+
+                <AnimatePresence>
+                  {isQualityOpen && (
+                    <m.div
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 5 }}
+                      className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
+                    >
+                      {links.map((link, index) => (
+                        <button
+                          key={`${link.url}-${link.quality}`}
+                          onClick={() => handleQualityChange(index)}
+                          className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
+                            index === selectedLinkIndex
+                              ? "bg-white/10 text-white"
+                              : "text-white/70"
+                          }`}
+                        >
+                          <span className="font-medium">{link.label}</span>
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/50">
+                            {link.tier}
+                          </span>
+                        </button>
+                      ))}
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {/* Chromecast */}
+            {isCastAvailable && (
+              <button
+                onClick={() => {
+                  if (isCasting) {
+                    toggleCast();
+                  } else {
+                    toggleCast();
+                    // After connection is established, cast the current media
+                    const currentUrl = links[selectedLinkIndex]?.url;
+                    if (currentUrl) {
+                      setTimeout(() => {
+                        castMedia(
+                          currentUrl,
+                          title,
+                          poster,
+                          playerRef.current?.currentTime() || 0
+                        );
+                      }, 2000);
+                    }
+                  }
+                }}
+                className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:flex ${
+                  isCasting ? "text-blue-400" : "text-white/80 hover:text-white"
+                }`}
+                aria-label={isCasting ? "Stop casting" : "Cast to device"}
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  {isCasting ? (
+                    <>
+                      <path d="M1 18v3h3c0-1.66-1.34-3-3-3z" />
+                      <path d="M1 14v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7z" />
+                      <path d="M1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z" />
+                      <path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M1 18v3h3c0-1.66-1.34-3-3-3z" />
+                      <path d="M1 14v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7z" />
+                      <path d="M1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z" />
+                      <path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
+                    </>
+                  )}
+                </svg>
+              </button>
+            )}
+
+            <div ref={shortcutsRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsShortcutsOpen(open => !open);
+                  showControlsTemporarily();
+                }}
+                aria-label="Keyboard shortcuts"
+                aria-expanded={isShortcutsOpen}
+                aria-controls="video-keyboard-shortcuts"
+                className="flex h-11 w-11 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <span aria-hidden="true" className="text-base font-semibold">
+                  ?
+                </span>
+              </button>
+              <AnimatePresence>
+                {isShortcutsOpen && (
+                  <m.div
+                    id="video-keyboard-shortcuts"
+                    role="region"
+                    aria-label="Keyboard shortcuts"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    className="absolute bottom-full right-0 z-50 mb-3 w-[min(16rem,calc(100vw-3rem))] rounded-md border border-white/15 bg-[#101014] p-3 text-left shadow-2xl"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h2 className="text-xs font-semibold text-white">
+                        Keyboard shortcuts
+                      </h2>
+                      <span className="text-[10px] text-white/50">
+                        Press ? or Esc to close
+                      </span>
+                    </div>
+                    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[11px]">
+                      <dt className="text-white/70">Play or pause</dt>
+                      <dd className="font-mono text-white">Space / K</dd>
+                      <dt className="text-white/70">Seek 10 seconds</dt>
+                      <dd className="font-mono text-white">← / →</dd>
+                      <dt className="text-white/70">Volume</dt>
+                      <dd className="font-mono text-white">↑ / ↓</dd>
+                      <dt className="text-white/70">Mute</dt>
+                      <dd className="font-mono text-white">M</dd>
+                      <dt className="text-white/70">Fullscreen</dt>
+                      <dd className="font-mono text-white">F</dd>
+                      <dt className="text-white/70">Subtitles</dt>
+                      <dd className="font-mono text-white">C</dd>
+                      <dt className="text-white/70">Jump to position</dt>
+                      <dd className="font-mono text-white">0–9</dd>
+                    </dl>
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Fullscreen */}
+            <button
+              onClick={toggleFullscreen}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.025] text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+            >
+              {isFullscreen ? (
                 <svg
                   className="h-5 w-5"
                   fill="none"
@@ -1002,7 +1512,7 @@ const VideoJsPlayer = ({
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M15.536 8.464a5 5 0 010 7.072M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                    d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"
                   />
                 </svg>
               ) : (
@@ -1016,360 +1526,20 @@ const VideoJsPlayer = ({
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+                    d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"
                   />
                 </svg>
               )}
             </button>
-            <div className="flex w-0 items-center overflow-hidden opacity-0 transition-all duration-200 ease-out group-hover/vol:w-24 group-hover/vol:opacity-100">
-              <div className="relative flex h-8 w-24 items-center px-1">
-                {/* Track background */}
-                <div className="absolute left-1 right-1 h-1 rounded-full bg-white/20" />
-                {/* Track fill */}
-                <div
-                  className="absolute left-1 h-1 rounded-full bg-white"
-                  style={{ width: `${(isMuted ? 0 : volume) * (96 - 8)}px` }}
-                />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={isMuted ? 0 : volume}
-                  onChange={e => handleVolumeChange(parseFloat(e.target.value))}
-                  className="relative z-10 h-1 w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md"
-                  aria-label="Volume"
-                />
-              </div>
-            </div>
           </div>
-
-          {/* Time display */}
-          <div className="ml-1 select-none whitespace-nowrap text-[11px] font-medium tabular-nums text-white/70 sm:text-xs">
-            <span className="text-white">{formatTime(currentTime)}</span>
-            <span className="mx-1 text-white/40">/</span>
-            <span>{formatTime(duration)}</span>
-            <span className="ml-2 hidden text-white/60 sm:inline">
-              -{formatTime(remaining)}
-            </span>
-          </div>
-
-          {/* Spacer */}
-          <div className="flex-1" />
-
-          {/* Audio selector */}
-          {audioTracks.length > 1 && (
-            <div ref={audioRef} className="relative">
-              <button
-                onClick={() => setIsAudioOpen(!isAudioOpen)}
-                className={`flex min-h-11 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 ${
-                  isAudioOpen
-                    ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
-                    : "border-white/10 bg-white/5 text-white/90"
-                }`}
-                aria-label="Select audio track"
-              >
-                <svg
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
-                  />
-                </svg>
-                Audio
-              </button>
-
-              <AnimatePresence>
-                {isAudioOpen && (
-                  <m.div
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 5 }}
-                    className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
-                  >
-                    {audioTracks.map((track, index) => (
-                      <button
-                        key={track.id || index}
-                        onClick={() => handleAudioChange(index)}
-                        className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
-                          index === activeAudioTrackIndex
-                            ? "bg-white/10 text-white"
-                            : "text-white/70"
-                        }`}
-                      >
-                        <span className="font-medium">{track.label}</span>
-                        {index === activeAudioTrackIndex && (
-                          <svg
-                            className="h-3 w-3 text-blue-400"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        )}
-                      </button>
-                    ))}
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* Subtitle selector */}
-          {hasSubtitles && (
-            <div ref={subtitleRef} className="relative">
-              <button
-                onClick={() => setIsSubtitleOpen(!isSubtitleOpen)}
-                className={`flex min-h-11 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 ${
-                  activeSubtitleIndex >= 0
-                    ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
-                    : "border-white/10 bg-white/5 text-white/90"
-                }`}
-                aria-label="Select subtitles"
-              >
-                <svg
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
-                  />
-                </svg>
-                CC
-              </button>
-
-              <AnimatePresence>
-                {isSubtitleOpen && (
-                  <m.div
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 5 }}
-                    className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
-                  >
-                    {/* Off option */}
-                    <button
-                      onClick={() => handleSubtitleChange(-1)}
-                      className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
-                        activeSubtitleIndex === -1
-                          ? "bg-white/10 text-white"
-                          : "text-white/70"
-                      }`}
-                    >
-                      <span className="font-medium">Off</span>
-                      {activeSubtitleIndex === -1 && (
-                        <svg
-                          className="h-3 w-3 text-blue-400"
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                      )}
-                    </button>
-                    {currentSubtitles.map((sub, index) => (
-                      <button
-                        key={sub.url}
-                        onClick={() => handleSubtitleChange(index)}
-                        className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
-                          index === activeSubtitleIndex
-                            ? "bg-white/10 text-white"
-                            : "text-white/70"
-                        }`}
-                      >
-                        <span className="font-medium">{sub.label}</span>
-                        {index === activeSubtitleIndex && (
-                          <svg
-                            className="h-3 w-3 text-blue-400"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        )}
-                      </button>
-                    ))}
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* Quality selector */}
-          {links.length > 1 && (
-            <div ref={qualityRef} className="relative">
-              <button
-                onClick={() => setIsQualityOpen(!isQualityOpen)}
-                className="flex min-h-11 items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-white/15"
-                aria-label="Select quality"
-              >
-                <svg
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                </svg>
-                {currentLink.label}
-              </button>
-
-              <AnimatePresence>
-                {isQualityOpen && (
-                  <m.div
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 5 }}
-                    className="absolute bottom-full right-0 mb-2 max-h-52 w-44 overflow-y-auto rounded-lg border border-white/15 bg-gray-900/95 py-1 shadow-2xl backdrop-blur-lg"
-                  >
-                    {links.map((link, index) => (
-                      <button
-                        key={`${link.url}-${link.quality}`}
-                        onClick={() => handleQualityChange(index)}
-                        className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 ${
-                          index === selectedLinkIndex
-                            ? "bg-white/10 text-white"
-                            : "text-white/70"
-                        }`}
-                      >
-                        <span className="font-medium">{link.label}</span>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/50">
-                          {link.tier}
-                        </span>
-                      </button>
-                    ))}
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* Chromecast */}
-          {isCastAvailable && (
-            <button
-              onClick={() => {
-                if (isCasting) {
-                  toggleCast();
-                } else {
-                  toggleCast();
-                  // After connection is established, cast the current media
-                  const currentUrl = links[selectedLinkIndex]?.url;
-                  if (currentUrl) {
-                    setTimeout(() => {
-                      castMedia(
-                        currentUrl,
-                        title,
-                        poster,
-                        playerRef.current?.currentTime() || 0
-                      );
-                    }, 2000);
-                  }
-                }
-              }}
-              className={`hidden h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10 sm:flex ${
-                isCasting ? "text-blue-400" : "text-white/80 hover:text-white"
-              }`}
-              aria-label={isCasting ? "Stop casting" : "Cast to device"}
-            >
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                {isCasting ? (
-                  <>
-                    <path d="M1 18v3h3c0-1.66-1.34-3-3-3z" />
-                    <path d="M1 14v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7z" />
-                    <path d="M1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z" />
-                    <path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M1 18v3h3c0-1.66-1.34-3-3-3z" />
-                    <path d="M1 14v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7z" />
-                    <path d="M1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z" />
-                    <path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z" />
-                  </>
-                )}
-              </svg>
-            </button>
-          )}
-
-          {/* Fullscreen */}
-          <button
-            onClick={toggleFullscreen}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-          >
-            {isFullscreen ? (
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.8}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.8}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"
-                />
-              </svg>
-            )}
-          </button>
         </div>
       </m.div>
 
-      {/* Keyboard shortcuts hint - shown briefly on first hover. Hidden on
-          phones, where there is no keyboard and it wrapped over the poster. */}
-      <div className="pointer-events-none absolute left-3 top-3 z-20 hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:block">
-        <div className="rounded-md bg-black/50 px-2 py-1 text-[10px] text-white/60 backdrop-blur-sm">
-          Space: play/pause · ← → seek · ↑ ↓ volume · M: mute · F: fullscreen ·
-          C: subtitles
-        </div>
-      </div>
+      {/* Subtle falloff keeps the image legible above the persistent control shelf. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-20 z-10 h-20 bg-gradient-to-t from-black/30 to-transparent"
+      />
     </div>
   );
 };

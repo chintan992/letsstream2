@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LabeledStreamLink } from "@/utils/types";
 import VideoJsPlayer from "./VideoJsPlayer";
@@ -128,6 +128,61 @@ describe("VideoJsPlayer", () => {
       sources: Array<{ src: string }>;
     };
     expect(options.sources[0].src).toBe("https://cdn.example/1080.m3u8");
+  });
+
+  it("opens and closes the keyboard shortcuts panel from the keyboard", async () => {
+    const { findByRole, queryByRole, getByText } = render(
+      <VideoJsPlayer {...baseProps} links={hdLinks} />
+    );
+
+    await waitFor(() => expect(mocks.videojs).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(window, { key: "?" });
+
+    expect(
+      await findByRole("region", { name: "Keyboard shortcuts" })
+    ).toBeTruthy();
+    expect(getByText("Space / K")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() =>
+      expect(queryByRole("region", { name: "Keyboard shortcuts" })).toBeNull()
+    );
+  });
+
+  it("shows one-second feedback for keyboard playback actions", async () => {
+    const { getByRole, queryByRole } = render(
+      <VideoJsPlayer {...baseProps} links={hdLinks} />
+    );
+
+    await waitFor(() => expect(mocks.videojs).toHaveBeenCalledTimes(1));
+    const player = currentPlayer();
+    vi.useFakeTimers();
+
+    try {
+      fireEvent.keyDown(window, { key: "M" });
+      expect(getByRole("status")).toHaveTextContent("Mute");
+      expect(player.muted).toHaveBeenLastCalledWith(true);
+
+      player.muted.mockReturnValueOnce(true);
+      fireEvent.keyDown(window, { key: "m" });
+      expect(getByRole("status")).toHaveTextContent("Unmute");
+      expect(player.muted).toHaveBeenLastCalledWith(false);
+
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(getByRole("status")).toHaveTextContent("Seek forward 10 seconds");
+
+      await act(async () => {
+        vi.advanceTimersByTime(999);
+      });
+      expect(queryByRole("status")).toBeInTheDocument();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses the stream proxy for header-bearing sources at startup and on quality change", async () => {

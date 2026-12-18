@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { MovieDetails, TVDetails } from "@/utils/types";
 import { useScrollRestoration } from "@/hooks";
@@ -20,14 +21,6 @@ import MediaActions from "@/components/player/MediaActions";
 import PlaybackDeck from "@/components/player/PlaybackDeck";
 import { useMediaPlayer } from "@/hooks/use-media-player";
 
-import {
-  Breadcrumb,
-  BreadcrumbList,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import NotFound from "@/pages/NotFound";
 
 /**
@@ -87,7 +80,9 @@ const Player = () => {
     isFavorite,
     isInMyWatchlist,
     hasNextSeason,
+    nextSeasonNumber,
     nextSeasonHasEpisodes,
+    goToNextSeason,
     handleSourceChange,
     goToDetails,
     goToNextEpisode,
@@ -160,6 +155,13 @@ const Player = () => {
   const canGoForward =
     currentEpisodeIndex < episodes.length - 1 ||
     (hasNextSeason && nextSeasonHasEpisodes);
+  const nextEpisode = episodes[currentEpisodeIndex + 1];
+  const synopsis = isTv
+    ? currentEpisode?.overview || mediaDetails?.overview
+    : mediaDetails?.overview;
+  const detailsTitle = isTv
+    ? (mediaDetails as TVDetails | null)?.name
+    : (mediaDetails as MovieDetails | null)?.title;
 
   const goToEpisodeNumber = (episodeNumber: number) => {
     navigate(`/watch/tv/${id}/${season ?? 1}/${episodeNumber}`);
@@ -199,7 +201,7 @@ const Player = () => {
   );
 
   return (
-    <div className="relative min-h-screen bg-background">
+    <div className="relative isolate min-h-screen overflow-hidden bg-background">
       <SEO
         title={title ? `Watch ${title}` : "Video Player"}
         description={
@@ -214,58 +216,32 @@ const Player = () => {
         }
         noIndex={true}
       />
-      {/* Veils only the top edge (to blend under the sticky navbar). As an
-          inset-0 layer it washed out the breadcrumb and every heading below it. */}
-      <div className="from-background/95 pointer-events-none fixed inset-x-0 top-0 h-28 bg-gradient-to-b to-transparent" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[min(56rem,100vh)] bg-cover bg-[center_35%]"
+        style={{
+          backgroundImage: posterUrl
+            ? `linear-gradient(90deg, hsl(var(--background) / 0.94), hsl(var(--background) / 0.52) 58%, hsl(var(--background) / 0.66)), linear-gradient(0deg, hsl(var(--background)) 0%, transparent 72%), url("${posterUrl}")`
+            : undefined,
+        }}
+      />
 
-      <div className="sticky top-0 z-50">
+      <div className="relative z-50">
         <Navbar />
       </div>
 
       <Drawer open={isEpisodeListOpen} onOpenChange={setIsEpisodeListOpen}>
-        <main className="page-shell pb-10 pt-24 md:pb-14">
-          <div className="mx-auto w-full max-w-[1120px] pt-2">
-            {/* `min-h-11` is what actually guarantees a 44px target. */}
-            <Breadcrumb className="-mb-1">
-              <BreadcrumbList>
-                <BreadcrumbItem>
-                  <BreadcrumbLink
-                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
-                    to="/"
-                  >
-                    Home
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbLink
-                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
-                    to={mediaType === "movie" ? "/movie" : "/tv"}
-                  >
-                    {mediaType === "movie" ? "Movies" : "TV Shows"}
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbLink
-                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
-                    to={`/${mediaType}/${id}`}
-                  >
-                    {mediaType === "movie"
-                      ? (mediaDetails as MovieDetails)?.title || "Details"
-                      : (mediaDetails as TVDetails)?.name || "Details"}
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>
-                    {mediaType === "tv" && season && episode
-                      ? `S${season}:E${episode}`
-                      : "Watch"}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+        <main className="page-shell relative z-10 pb-10 pt-24 md:pb-14 md:pt-24">
+          <div className="mx-auto w-full max-w-[1290px]">
+            <button
+              type="button"
+              onClick={goToDetails}
+              className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-sm pr-2 text-sm text-white/75 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              aria-label={`Back to ${detailsTitle || "title details"}`}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to {detailsTitle || "title details"}</span>
+            </button>
 
             <MediaActions
               isFavorite={isFavorite}
@@ -291,44 +267,98 @@ const Player = () => {
               }
               rating={mediaDetails?.vote_average}
               isLoading={isLoading}
+              variant="theater"
             />
 
-            {playerElement}
+            <div className="mx-auto w-full max-w-[1060px]">{playerElement}</div>
 
-            <PlaybackDeck
-              nowPlayingLabel={
-                isTv && season && episode
-                  ? `S${pad(season)} E${pad(episode)}`
-                  : "Feature"
-              }
-              nowPlayingValue={
-                isTv
-                  ? (currentEpisode?.name ?? "Current episode")
-                  : (runtime ?? "Streaming")
-              }
-              onPreviousEpisode={isTv ? goToPreviousEpisode : undefined}
-              onNextEpisode={isTv ? goToNextEpisode : undefined}
-              canGoBack={canGoBack}
-              canGoForward={canGoForward}
-              episodeCount={hasEpisodes ? episodes.length : undefined}
-              onOpenEpisodes={
-                hasEpisodes ? () => setIsEpisodeListOpen(true) : undefined
-              }
-              sources={videoSources}
-              selectedSource={selectedSource}
-              onSourceChange={handleSourceChange}
-              sourcePickerOpen={isSourcePickerOpen}
-              onSourcePickerOpenChange={setIsSourcePickerOpen}
-            />
+            <div className="mx-auto mt-4 flex w-full max-w-[1060px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 flex-1">
+                {isTv && currentEpisode?.name && (
+                  <h2 className="text-base font-semibold tracking-tight text-white">
+                    {currentEpisode.name}
+                  </h2>
+                )}
+                {synopsis && (
+                  <p className="text-stage-dim mt-1 line-clamp-2 max-w-3xl text-sm leading-relaxed">
+                    {synopsis}
+                  </p>
+                )}
+              </div>
+              {isTv && canGoForward && (
+                <button
+                  type="button"
+                  onClick={goToNextEpisode}
+                  className="group flex min-h-14 w-full shrink-0 items-center justify-between gap-5 border-l-2 border-accent bg-black/30 px-4 py-2 text-left backdrop-blur-sm transition-colors hover:bg-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:w-auto sm:min-w-[15rem]"
+                  aria-label={
+                    nextEpisode?.name
+                      ? `Play next episode: ${nextEpisode.name}`
+                      : "Play next episode"
+                  }
+                >
+                  <span className="min-w-0">
+                    <span className="block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-accent">
+                      Up next
+                      {nextEpisode
+                        ? ` · episode ${nextEpisode.episode_number}`
+                        : " · next season"}
+                    </span>
+                    <span className="mt-1 block truncate text-sm font-medium text-white">
+                      {nextEpisode?.name ?? "Continue watching"}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 text-white/70 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+            </div>
+
+            <div className="mx-auto mt-3 w-full max-w-[1060px]">
+              <PlaybackDeck
+                nowPlayingLabel={
+                  isTv && season && episode
+                    ? `S${pad(season)} E${pad(episode)}`
+                    : "Feature"
+                }
+                nowPlayingValue={
+                  isTv
+                    ? (currentEpisode?.name ?? "Current episode")
+                    : (runtime ?? "Streaming")
+                }
+                onPreviousEpisode={isTv ? goToPreviousEpisode : undefined}
+                onNextEpisode={isTv ? goToNextEpisode : undefined}
+                canGoBack={canGoBack}
+                canGoForward={canGoForward}
+                episodeCount={hasEpisodes ? episodes.length : undefined}
+                onOpenEpisodes={
+                  hasEpisodes ? () => setIsEpisodeListOpen(true) : undefined
+                }
+                sources={videoSources}
+                selectedSource={selectedSource}
+                onSourceChange={handleSourceChange}
+                sourcePickerOpen={isSourcePickerOpen}
+                onSourcePickerOpenChange={setIsSourcePickerOpen}
+              />
+            </div>
 
             {hasEpisodes && (
-              <EpisodeFilmstrip
-                episodes={episodes}
-                currentEpisodeIndex={currentEpisodeIndex}
-                showId={id ? parseInt(id, 10) : 0}
-                season={season ? parseInt(season, 10) : 1}
-                onSelectEpisode={goToEpisodeNumber}
-              />
+              <div className="mx-auto w-full max-w-[1060px]">
+                <EpisodeFilmstrip
+                  episodes={episodes}
+                  currentEpisodeIndex={currentEpisodeIndex}
+                  showId={id ? parseInt(id, 10) : 0}
+                  season={season ? parseInt(season, 10) : 1}
+                  onSelectEpisode={goToEpisodeNumber}
+                  nextSeasonNumber={
+                    hasNextSeason && nextSeasonHasEpisodes
+                      ? nextSeasonNumber
+                      : undefined
+                  }
+                  onSelectNextSeason={goToNextSeason}
+                />
+              </div>
             )}
           </div>
         </main>

@@ -55,6 +55,7 @@ export const useMediaPlayer = (
   const {
     goToNextEpisode,
     goToPreviousEpisode,
+    goToNextSeason,
     hasNextSeason,
     nextSeasonNumber,
     nextSeasonHasEpisodes,
@@ -278,6 +279,7 @@ export const useMediaPlayer = (
     goToDetails,
     goToNextEpisode,
     goToPreviousEpisode,
+    goToNextSeason,
     toggleFavorite,
     toggleWatchlist,
     handlePlayerLoaded,

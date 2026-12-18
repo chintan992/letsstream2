@@ -1,5 +1,11 @@
-import { useEffect, useRef } from "react";
-import { Check, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+} from "lucide-react";
 import { getImageUrl } from "@/utils/services/tmdb";
 import { backdropSizes } from "@/utils/api";
 import { useEpisodeWatched } from "@/hooks/player/use-episode-watched";
@@ -18,6 +24,8 @@ interface EpisodeFilmstripProps {
   showId: number;
   season: number;
   onSelectEpisode: (episodeNumber: number) => void;
+  nextSeasonNumber?: number | null;
+  onSelectNextSeason?: () => void;
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -28,9 +36,47 @@ export default function EpisodeFilmstrip({
   showId,
   season,
   onSelectEpisode,
+  nextSeasonNumber,
+  onSelectNextSeason,
 }: EpisodeFilmstripProps) {
   const { watchedEpisodes } = useEpisodeWatched(showId);
   const currentRef = useRef<HTMLButtonElement | null>(null);
+  const reelRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollBackward, setCanScrollBackward] = useState(false);
+  const [canScrollForward, setCanScrollForward] = useState(false);
+
+  useEffect(() => {
+    const reel = reelRef.current;
+    if (!reel) return;
+
+    const updateScrollButtons = () => {
+      setCanScrollBackward(reel.scrollLeft > 0);
+      setCanScrollForward(
+        reel.scrollLeft + reel.clientWidth < reel.scrollWidth - 1
+      );
+    };
+
+    updateScrollButtons();
+    reel.addEventListener("scroll", updateScrollButtons, { passive: true });
+    const resizeObserver = new ResizeObserver(updateScrollButtons);
+    resizeObserver.observe(reel);
+    return () => {
+      reel.removeEventListener("scroll", updateScrollButtons);
+      resizeObserver.disconnect();
+    };
+  }, [episodes.length]);
+
+  const scrollReel = (direction: -1 | 1) => {
+    const reel = reelRef.current;
+    if (!reel) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    reel.scrollBy({
+      left: direction * Math.max(reel.clientWidth * 0.8, 240),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  };
 
   // Keep the episode that is playing in the middle of the reel without
   // scrolling the page itself.
@@ -47,7 +93,7 @@ export default function EpisodeFilmstrip({
 
   return (
     <section aria-labelledby="episode-reel-heading" className="mt-5">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         {/* On phones the deck's "Episode reel" cell already names this section,
             so the heading is kept for the document outline but not drawn. */}
         <h2
@@ -56,14 +102,39 @@ export default function EpisodeFilmstrip({
         >
           Episode reel
         </h2>
-        <p className="text-stage-dim font-mono text-[0.6875rem] tabular-nums">
-          <span className="sm:hidden">Episodes</span>
-          <span className="max-sm:hidden">Episode reel</span>
-          {" · "}Season {season} · {episodes.length}
-        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <p className="text-stage-dim font-mono text-[0.6875rem] tabular-nums">
+            <span className="sm:hidden">Episodes</span>
+            <span className="max-sm:hidden">Episode reel</span>
+            {" · "}Season {season} · {episodes.length}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollReel(-1)}
+              disabled={!canScrollBackward}
+              aria-label="Scroll to earlier episodes"
+              className="flex h-10 w-10 items-center justify-center rounded-sm border border-white/10 text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollReel(1)}
+              disabled={!canScrollForward}
+              aria-label="Scroll to later episodes"
+              className="flex h-10 w-10 items-center justify-center rounded-sm border border-white/10 text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:pointer-events-none disabled:opacity-30"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <div
+        ref={reelRef}
+        className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
         {episodes.map((episode, index) => {
           const isCurrent = index === currentEpisodeIndex;
           const watched = watchedEpisodes.has(
@@ -140,6 +211,28 @@ export default function EpisodeFilmstrip({
             </button>
           );
         })}
+        {nextSeasonNumber && onSelectNextSeason && (
+          <button
+            type="button"
+            onClick={onSelectNextSeason}
+            aria-label={`Go to season ${nextSeasonNumber}`}
+            className="group flex w-[10.5rem] shrink-0 snap-start flex-col justify-center rounded-sm border border-dashed border-white/20 bg-white/[0.025] px-4 text-left transition-colors hover:border-white/40 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:w-[12rem]"
+          >
+            <span className="text-stage-muted font-mono text-[0.625rem] uppercase tracking-[0.14em]">
+              Up next
+            </span>
+            <span className="mt-1 flex items-center justify-between gap-2 text-sm font-semibold text-white">
+              Season {nextSeasonNumber}
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-white/60 transition-transform group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="text-stage-dim mt-1 text-xs">
+              Continue to next season
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

@@ -27,17 +27,21 @@ interface MediaActionsProps {
   rating?: number;
   runtime?: string;
   isLoading?: boolean;
+  /** Immersive title treatment used by the theater-style watch page. */
+  variant?: "default" | "theater";
 }
 
 const ActionButton = ({
   label,
   onClick,
   active,
+  theater = false,
   children,
 }: {
   label: string;
   onClick: () => void;
   active?: boolean;
+  theater?: boolean;
   children: React.ReactNode;
 }) => (
   <button
@@ -47,6 +51,7 @@ const ActionButton = ({
     aria-pressed={active}
     className={cn(
       "ring-stage-hairline inline-flex h-11 w-11 items-center justify-center rounded-sm ring-1 transition-[background-color,color,transform] duration-150 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:scale-95 motion-reduce:active:scale-100",
+      theater && "bg-black/25 text-white/85 backdrop-blur-sm hover:bg-black/50",
       active ? "ring-accent/50 text-accent" : "text-stage-dim hover:text-white"
     )}
   >
@@ -67,22 +72,24 @@ const MediaActions = ({
   rating,
   runtime,
   isLoading = false,
+  variant = "default",
 }: MediaActionsProps) => {
+  const isTheater = variant === "theater";
   const facts = [subtitle, year, runtime].filter(Boolean);
   const hasRating = typeof rating === "number" && rating > 0;
 
   return (
-    <div className="flex items-start gap-3 pb-3 md:gap-4">
-      {/* Below `md` the breadcrumb already goes back one level, so this button
-          only earns its 44px at desk widths. */}
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back"
-        className="ring-stage-hairline text-stage-dim hidden h-11 w-11 shrink-0 items-center justify-center rounded-sm ring-1 transition-colors duration-150 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 md:inline-flex"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
+    <div className="flex items-start gap-3 pb-4 md:gap-4">
+      {!isTheater && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="ring-stage-hairline text-stage-dim hidden h-11 w-11 shrink-0 items-center justify-center rounded-sm ring-1 transition-colors duration-150 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 md:inline-flex"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
 
       {isLoading && !title ? (
         <div className="min-w-0 flex-1 space-y-3" aria-hidden="true">
@@ -91,11 +98,23 @@ const MediaActions = ({
         </div>
       ) : title ? (
         <div className="min-w-0 flex-1">
-          <h1 className="text-pretty text-[1.5rem] font-semibold leading-[1.15] tracking-[-0.02em] text-white md:text-[2rem]">
+          <h1
+            className={cn(
+              "text-pretty font-semibold leading-[1.08] tracking-[-0.035em] text-white",
+              isTheater
+                ? "text-[1.75rem] drop-shadow-[0_1px_12px_rgb(0_0_0_/_0.7)] md:text-[2.25rem]"
+                : "text-[1.5rem] tracking-[-0.02em] md:text-[2rem]"
+            )}
+          >
             {title}
           </h1>
           {(facts.length > 0 || hasRating) && (
-            <p className="text-stage-dim mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-[0.6875rem] tabular-nums tracking-[0.04em]">
+            <p
+              className={cn(
+                "mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-[0.6875rem] tabular-nums tracking-[0.04em]",
+                isTheater ? "text-white/75" : "text-stage-dim mt-1.5"
+              )}
+            >
               {facts.map((fact, index) => (
                 <span
                   key={`${fact}-${index}`}
@@ -134,7 +153,11 @@ const MediaActions = ({
       )}
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <ActionButton label="View details" onClick={onViewDetails}>
+        <ActionButton
+          label="View details"
+          onClick={onViewDetails}
+          theater={isTheater}
+        >
           <Info className="h-4 w-4" aria-hidden="true" />
         </ActionButton>
 
@@ -142,6 +165,7 @@ const MediaActions = ({
           label={isFavorite ? "Remove from favorites" : "Add to favorites"}
           onClick={onToggleFavorite}
           active={isFavorite}
+          theater={isTheater}
         >
           <Heart
             className={cn("h-4 w-4", isFavorite && "fill-current")}
@@ -153,6 +177,7 @@ const MediaActions = ({
           label={isInWatchlist ? "Remove from watchlist" : "Add to watchlist"}
           onClick={onToggleWatchlist}
           active={isInWatchlist}
+          theater={isTheater}
         >
           <Bookmark
             className={cn("h-4 w-4", isInWatchlist && "fill-current")}
