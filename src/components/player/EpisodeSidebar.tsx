@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Play, Calendar, Star, Check, Search, X } from "lucide-react";
+import { Play, Check, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -21,48 +21,59 @@ import { Season } from "@/utils/types";
 const EMPTY_SEASONS: Season[] = [];
 
 /**
- * Z-INDEX STRATEGY:
- * - Episode number badges: z-20 (always visible on thumbnails)
- * - Episode overlays (play indicator, watched): z-10 (base overlay layer)
- * - Container: no explicit z-index (natural flow within parent)
+ * Where the next episode comes from.
+ *
+ * Desktop keeps a titled "Up next" rail beside the stage. Phones use a short
+ * filmstrip of stills in the stage footer that opens the full list in a
+ * drawer — so the episode list is one row on the first screen instead of a
+ * 75vh overlay. Same data, same watched state, two densities.
+ *
+ * Fixes from the audit: episode titles are no longer <h3> (they were generating
+ * eleven headings per list), the current episode is marked by a bar + label as
+ * well as colour, and watched ticks are accent + check, not green.
  */
 
-interface EpisodeSidebarProps {
+interface EpisodeStripProps {
   episodes: Episode[];
   currentEpisodeIndex: number;
   showId: number | string;
   season: number | string;
   seasons?: Season[];
+  /** `rail` = desktop sidebar; `strip` = the scrollable row inside the drawer. */
+  layout?: "rail" | "strip";
+  /** Whether to render the visible "Episodes" heading/count. */
+  withHeading?: boolean;
+  /** Whether to draw the rounded panel when `layout` is `rail` (the drawer
+   *  already provides its own surface). */
+  frame?: boolean;
   /** Called right before navigating to a new episode (e.g. to close a drawer) */
   onNavigate?: () => void;
 }
 
-const EpisodeSidebar: React.FC<EpisodeSidebarProps> = ({
+const EpisodeStrip: React.FC<EpisodeStripProps> = ({
   episodes,
   currentEpisodeIndex,
   showId,
   season,
   seasons = EMPTY_SEASONS,
+  layout = "rail",
+  withHeading = true,
+  frame = true,
   onNavigate,
 }) => {
   const navigate = useNavigate();
-  const episodeRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const episodeRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Element scroll restoration with storage key based on showId and season
   useElementScrollRestoration(
     viewportRef,
     `scroll-episode-sidebar-${showId}-${season}`,
     { enabled: true, restoreDelay: 100, debounceMs: 150 }
   );
 
-  // Filter episodes based on search query
   const filteredEpisodes = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return episodes;
-    }
-
+    if (!searchQuery.trim()) return episodes;
     const query = searchQuery.toLowerCase().trim();
     return episodes.filter(
       episode =>
@@ -71,258 +82,292 @@ const EpisodeSidebar: React.FC<EpisodeSidebarProps> = ({
     );
   }, [episodes, searchQuery]);
 
-  const handleKeyDown = (event: React.KeyboardEvent, episodeNumber: number) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      handleEpisodeClick(episodeNumber);
-    }
-  };
-
-  const handleEpisodeClick = (episodeNumber: number) => {
+  const goToEpisode = (episodeNumber: number) => {
     onNavigate?.();
     navigate(`/watch/tv/${showId}/${season}/${episodeNumber}`);
   };
 
   const currentEpisode = episodes[currentEpisodeIndex];
-
-  // Real watched state from watch history (empty when no history exists)
-  const { watchedEpisodes, hasHistory } = useEpisodeWatched(
-    typeof showId === "string" ? parseInt(showId, 10) : showId
-  );
+  const currentEpisodeNumber = currentEpisode?.episode_number ?? -1;
   const seasonNumber =
     typeof season === "string" ? parseInt(season, 10) : season;
 
-  // Compute current episode number once for optimization
-  const currentEpisodeNumber = currentEpisode?.episode_number ?? -1;
+  const { watchedEpisodes, hasHistory } = useEpisodeWatched(
+    typeof showId === "string" ? parseInt(showId, 10) : showId
+  );
 
-  // Auto-scroll to current episode (guard against scrolling during search)
+  // Keep the current episode in view. This is cause→effect (the route changed),
+  // not decoration, and is skipped while searching so results are not yanked.
   useEffect(() => {
-    if (currentEpisode && searchQuery === "") {
-      const currentEpisodeInFiltered = filteredEpisodes.findIndex(
-        ep => ep.episode_number === currentEpisode.episode_number
-      );
-      if (
-        currentEpisodeInFiltered >= 0 &&
-        episodeRefs.current[currentEpisodeInFiltered]
-      ) {
-        episodeRefs.current[currentEpisodeInFiltered]?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
-      }
-    }
+    if (!currentEpisode || searchQuery !== "") return;
+    const index = filteredEpisodes.findIndex(
+      ep => ep.episode_number === currentEpisode.episode_number
+    );
+    episodeRefs.current[index]?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
   }, [currentEpisode, filteredEpisodes, searchQuery]);
 
-  return (
-    <div className="z-10 flex h-full w-full flex-col border border-white/10 bg-black/95">
-      {/* Header */}
-      <div className="flex-shrink-0 border-b border-white/10 p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Episodes</h2>
-          <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-white/60">
-            {filteredEpisodes.length}
+  const isWatched = (episode: Episode) =>
+    hasHistory
+      ? watchedEpisodes.has(`${seasonNumber}-${episode.episode_number}`)
+      : currentEpisodeNumber >= 0 &&
+        episode.episode_number < currentEpisodeNumber;
+
+  const seasonOptions = seasons.filter(s => s.season_number > 0);
+
+  const toolbar = (
+    <div className="flex flex-col gap-2">
+      {withHeading && (
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-stage-body font-semibold text-white">Episodes</h2>
+          <span className="text-stage-caption text-stage-muted tabular-nums">
+            {filteredEpisodes.length} of {episodes.length}
           </span>
         </div>
+      )}
 
-        {seasons.length > 0 && (
+      <div className="flex items-center gap-2">
+        {seasonOptions.length > 0 && (
           <Select
             value={season.toString()}
             onValueChange={value => {
-              const selectedSeason = seasons.find(
+              const selected = seasons.find(
                 s => s.season_number.toString() === value
               );
-              if (selectedSeason) {
-                onNavigate?.();
-                // Navigate to the first episode of the selected season
-                // We don't know the episode count or first episode number here without fetching,
-                // but usually it starts at 1. A safer bet might be to just navigate to the season
-                // and let the page handle fetching/redirecting, or assume episode 1.
-                // The current routing structure seems to require episode number: /watch/tv/:id/:season/:episode
-                // So we'll default to episode 1.
-                navigate(
-                  `/watch/tv/${showId}/${selectedSeason.season_number}/1`
-                );
-              }
+              if (!selected) return;
+              onNavigate?.();
+              navigate(`/watch/tv/${showId}/${selected.season_number}/1`);
             }}
           >
-            <SelectTrigger className="w-full border-white/10 bg-white/5 text-white">
-              <SelectValue placeholder="Select Season" />
+            <SelectTrigger
+              className="border-stage-hairline bg-stage-2 text-stage-body h-11 w-auto min-w-[7.5rem] text-white focus:ring-white/60"
+              aria-label="Season"
+            >
+              <SelectValue placeholder="Season" />
             </SelectTrigger>
-            <SelectContent className="max-h-[300px] border-white/10 bg-black/95 text-white backdrop-blur-xl">
-              {seasons
-                .filter(s => s.season_number > 0) // Filter out "Specials" (season 0) if desired, or keep them. Usually season 0 is specials.
-                .map(s => (
-                  <SelectItem
-                    key={s.id}
-                    value={s.season_number.toString()}
-                    className="focus:bg-white/10 focus:text-white"
-                  >
-                    Season {s.season_number}
-                  </SelectItem>
-                ))}
+            <SelectContent className="border-stage-hairline bg-stage-2 max-h-[300px] text-white">
+              {seasonOptions.map(s => (
+                <SelectItem
+                  key={s.id}
+                  value={s.season_number.toString()}
+                  className="focus:bg-white/10 focus:text-white"
+                >
+                  Season {s.season_number}
+                  <span className="text-stage-muted ml-1">
+                    · {s.episode_count}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
-      </div>
 
-      {/* Search Bar */}
-      <div className="flex-shrink-0 px-4 pb-3">
-        <div className="relative">
+        <div className="relative flex-1">
           <Input
-            type="text"
+            type="search"
             aria-label="Search episodes"
-            placeholder="Search episodes..."
+            placeholder="Find an episode"
             value={searchQuery}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
               setSearchQuery(e.target.value)
             }
-            className="border-white/10 bg-white/5 pl-9 pr-9 text-white placeholder:text-white/60 focus-visible:ring-accent"
+            className="border-stage-hairline bg-stage-2 text-stage-body placeholder:text-stage-muted h-11 pl-9 pr-9 text-white focus-visible:ring-white/60"
           />
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-white/60" />
+          <Search
+            className="text-stage-muted pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
           {searchQuery.length > 0 && (
             <button
+              type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear episode search"
-              className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 transform cursor-pointer text-white/60 hover:text-white/80"
+              className="text-stage-muted absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:scale-95 motion-reduce:active:scale-100"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
+    </div>
+  );
 
-      {/* Episode List — data-vaul-no-drag lets this scroll freely inside the
-          mobile vaul drawer without triggering drag-to-dismiss */}
-      <ScrollArea
-        className="min-h-0 flex-1"
-        scrollBarVariant="accent"
-        viewportRef={viewportRef}
+  const emptyState = (
+    <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
+      <Search className="text-stage-muted h-5 w-5" aria-hidden="true" />
+      <p className="text-stage-body text-white">
+        No episodes match “{searchQuery}”
+      </p>
+      <button
+        type="button"
+        onClick={() => setSearchQuery("")}
+        className="text-stage-caption text-stage-muted min-h-11 underline underline-offset-4 transition-colors duration-150 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
       >
-        <div className="space-y-4 p-4" data-vaul-no-drag>
-          {filteredEpisodes.length === 0 && searchQuery.length > 0 ? (
-            <div className="px-4 py-12 text-center">
-              <Search className="mx-auto mb-3 h-12 w-12 text-white/40" />
-              <h3 className="mb-1 font-medium text-white/60">
-                No episodes found
-              </h3>
-              <p className="text-sm text-white/60">
-                Try adjusting your search terms
-              </p>
-            </div>
-          ) : (
-            filteredEpisodes.map((episode, idx) => {
-              const isCurrentEpisode =
-                episode.episode_number === currentEpisodeNumber;
-              // Prefer real watch history; fall back to "earlier than current"
-              const hasWatched = hasHistory
-                ? watchedEpisodes.has(
-                    `${seasonNumber}-${episode.episode_number}`
-                  )
-                : currentEpisodeNumber >= 0 &&
-                  episode.episode_number < currentEpisodeNumber;
+        Show all {episodes.length} episodes
+      </button>
+    </div>
+  );
 
-              return (
-                <div
-                  key={episode.id}
-                  ref={el => {
-                    episodeRefs.current[idx] = el;
-                  }}
-                  className={cn(
-                    "group relative cursor-pointer overflow-hidden rounded-lg transition-all duration-200",
-                    "hover:scale-[1.02] hover:bg-white/10 hover:ring-1 hover:ring-white/20",
-                    "active:scale-[0.99]",
-                    isCurrentEpisode &&
-                      "bg-accent/10 ring-2 ring-accent hover:ring-accent",
-                    !isCurrentEpisode && "bg-white/5"
-                  )}
-                  onClick={() => handleEpisodeClick(episode.episode_number)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={e => handleKeyDown(e, episode.episode_number)}
-                  aria-label={`Play ${episode.name}, Episode ${episode.episode_number}`}
-                  aria-current={isCurrentEpisode ? "true" : undefined}
-                >
-                  <div className="flex gap-3 p-3">
-                    {/* Thumbnail */}
-                    <div className="relative h-[68px] w-[120px] flex-shrink-0 overflow-hidden rounded bg-white/10">
+  return (
+    <div
+      className={cn(
+        "flex h-full w-full flex-col",
+        layout === "rail" &&
+          frame &&
+          "bg-stage-1 ring-stage-hairline rounded-lg ring-1"
+      )}
+    >
+      <div className="shrink-0 p-3">{toolbar}</div>
+
+      {filteredEpisodes.length === 0 && searchQuery.length > 0 ? (
+        <div className="shrink-0">{emptyState}</div>
+      ) : (
+        <div className="grid min-w-0 grid-cols-1">
+          <ScrollArea
+            // Radix's viewport content is `display: table`, which grows to the
+            // longest child and therefore cut long episode titles at the edge
+            // instead of ellipsising them. A block box keeps rows inside the
+            // viewport so `truncate` can do its job.
+            className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block"
+            scrollBarVariant="accent"
+            viewportRef={viewportRef}
+          >
+            <ol
+              className={cn(
+                layout === "rail"
+                  ? "space-y-1 px-2 pb-2"
+                  : "flex snap-x snap-mandatory gap-2 px-3 pb-4"
+              )}
+              data-vaul-no-drag
+            >
+              {filteredEpisodes.map((episode, idx) => {
+                const isCurrent =
+                  episode.episode_number === currentEpisodeNumber;
+                const watched = !isCurrent && isWatched(episode);
+
+                const item = (
+                  <button
+                    type="button"
+                    ref={el => {
+                      episodeRefs.current[idx] = el;
+                    }}
+                    onClick={() => goToEpisode(episode.episode_number)}
+                    aria-current={isCurrent ? "true" : undefined}
+                    aria-label={`${isCurrent ? "Now playing: " : "Play "}${
+                      episode.name
+                    }, season ${episode.season_number} episode ${
+                      episode.episode_number
+                    }${watched ? ", watched" : ""}`}
+                    className={cn(
+                      "group relative flex w-full items-center gap-3 rounded-md text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.99] motion-reduce:active:scale-100",
+                      layout === "rail"
+                        ? "p-2 pr-3"
+                        : "flex-col items-stretch gap-1.5 p-0",
+                      isCurrent
+                        ? "ring-accent/60 bg-white/10 ring-1"
+                        : "hover:bg-white/5"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "bg-stage-2 relative block shrink-0 overflow-hidden",
+                        layout === "rail"
+                          ? "h-[3.375rem] w-24 rounded"
+                          : "aspect-video w-full rounded"
+                      )}
+                    >
                       {episode.still_path ? (
                         <img
                           src={getImageUrl(
                             episode.still_path,
                             backdropSizes.small
                           )}
-                          alt={episode.name}
+                          alt=""
                           className="h-full w-full object-cover"
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <Play className="h-6 w-6 text-white/40" />
-                        </div>
+                        <span className="flex h-full w-full items-center justify-center">
+                          <Play
+                            className="text-stage-muted h-5 w-5"
+                            aria-hidden="true"
+                          />
+                        </span>
                       )}
-
-                      {/* Episode Number Badge */}
-                      {/* z-20: Episode number badge - appears above thumbnail but below overlays */}
-                      <div className="absolute bottom-1 left-1 z-20 rounded bg-black/80 px-2 py-0.5 text-xs font-semibold text-white">
-                        EP {episode.episode_number}
-                      </div>
-
-                      {/* Current Episode Indicator */}
-                      {/* z-10: Current episode play indicator - base layer for thumbnail overlays */}
-                      {isCurrentEpisode && (
-                        <div className="bg-accent/20 absolute inset-0 z-10 flex items-center justify-center">
-                          <Play className="h-4 w-4 text-white" />
-                        </div>
+                      <span className="absolute left-1 top-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums leading-4 text-white">
+                        E{episode.episode_number}
+                      </span>
+                      {isCurrent && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+                          <Play
+                            className="h-5 w-5 fill-white text-white"
+                            aria-hidden="true"
+                          />
+                        </span>
                       )}
-
-                      {/* Watched Indicator */}
-                      {hasWatched && !isCurrentEpisode && (
-                        <div className="absolute left-1 top-1 rounded-full bg-green-600 p-0.5">
-                          <Check className="h-3 w-3 text-white" />
-                        </div>
+                      {watched && (
+                        <span className="absolute bottom-1 right-1 flex items-center gap-0.5 rounded-sm bg-accent px-1 py-0.5 text-[0.6875rem] font-semibold leading-4 text-accent-foreground">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        </span>
                       )}
-                    </div>
+                    </span>
 
-                    {/* Episode Info */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="truncate text-sm font-semibold text-white">
-                          {episode.name}
-                        </h3>
-                      </div>
-
-                      {/* Episode Description */}
-                      <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/60">
-                        {episode.overview}
-                      </div>
-
-                      <div className="mt-2 flex items-center gap-3 text-xs text-white/60">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          <span>
-                            {episode.air_date
-                              ? new Date(episode.air_date).toLocaleDateString()
-                              : "TBA"}
-                          </span>
-                        </div>
-
-                        {episode.vote_average > 0 && (
-                          <div className="flex items-center gap-1">
-                            <Star className="h-3 w-3 fill-current" />
-                            <span>{episode.vote_average.toFixed(1)}</span>
-                          </div>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "text-stage-body block truncate",
+                          isCurrent
+                            ? "font-semibold text-white"
+                            : "font-medium text-white/90"
                         )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
+                        title={episode.name}
+                      >
+                        {episode.name}
+                      </span>
+                      <span className="text-stage-caption text-stage-muted mt-0.5 flex items-center gap-1.5 tabular-nums">
+                        {episode.air_date
+                          ? new Date(episode.air_date).toLocaleDateString(
+                              undefined,
+                              { year: "numeric", month: "short" }
+                            )
+                          : "Air date TBA"}
+                        {episode.vote_average > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{episode.vote_average.toFixed(1)}</span>
+                          </>
+                        )}
+                        {isCurrent && (
+                          <span className="rounded-sm bg-accent px-1 font-semibold text-accent-foreground">
+                            Playing
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                );
+
+                if (layout === "strip") {
+                  return (
+                    <li
+                      key={episode.id}
+                      className="w-[13rem] shrink-0 snap-start"
+                    >
+                      {item}
+                    </li>
+                  );
+                }
+
+                return <li key={episode.id}>{item}</li>;
+              })}
+            </ol>
+          </ScrollArea>
         </div>
-      </ScrollArea>
+      )}
     </div>
   );
 };
 
-export default EpisodeSidebar;
+export default EpisodeStrip;

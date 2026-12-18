@@ -65,6 +65,11 @@ function QueryClientProviderWrapper({
 
 function App() {
   const isDevelopment = import.meta.env.DEV;
+  // The service-worker panel is a fixed bottom-right overlay and covered the
+  // player on phones, so dev did not look like the product being designed.
+  // Opt in with VITE_DEBUG_OVERLAYS=true when working on the service worker.
+  const showDevOverlays =
+    isDevelopment && import.meta.env.VITE_DEBUG_OVERLAYS === "true";
   const { toast } = useToast();
 
   // `scripts/inject-seo.cjs` prerenders per-route SEO tags so crawlers that do
@@ -108,7 +113,7 @@ function App() {
                           <FavoritesProvider>
                             <WatchlistProvider>
                               <UserProfileProvider>
-                                {isDevelopment && <ServiceWorkerDebugPanel />}
+                                {showDevOverlays && <ServiceWorkerDebugPanel />}
                                 <AppRoutes />
                                 <Toaster />
                               </UserProfileProvider>

@@ -56,6 +56,13 @@ interface VideoJsPlayerProps {
   startTime?: number;
   /** Called while playing so the page can persist watch progress. */
   onProgress?: (position: number, duration: number) => void;
+  /**
+   * The source's current stream URL. Playing a stream and then moving to a
+   * different source of the same title must re-init the player: the init
+   * effect only runs once, so it used to keep the previous source's playback
+   * session while the deck said the new source was playing.
+   */
+  sourceKey?: string;
 }
 
 const VideoJsPlayer = ({
@@ -67,6 +74,7 @@ const VideoJsPlayer = ({
   isLoading,
   apiError,
   startTime = 0,
+  sourceKey,
   onProgress,
 }: VideoJsPlayerProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -79,6 +87,12 @@ const VideoJsPlayer = ({
     ready: boolean;
     activeSubtitleIndex: number;
   }>({ ready: false, activeSubtitleIndex: -1 });
+  // `stalled`: playback is advancing but the decoder produced no picture. A
+  // stream can deliver a decodable audio track and a video track the browser
+  // rejects (unsupported codec/level), in which case nothing errors — you just
+  // "watch" a black stage with sound.
+  const [stageIssue, setStageIssue] = useState<"stalled" | null>(null);
+  const stallTimerId = useRef<number | null>(null);
   const { ready: playerReady, activeSubtitleIndex } = playerState;
   const qualityRef = useRef<HTMLDivElement>(null);
   // The init effect runs once, so read the callback through a ref instead of
@@ -221,6 +235,12 @@ const VideoJsPlayer = ({
     if (!player.isDisposed()) {
       player.dispose();
     }
+    // `dispose()` normally removes its own <video-js>; a player disposed before
+    // `ready` can leave the node behind, and the next source would then mount
+    // under a dead one.
+    videoRef.current
+      ?.querySelectorAll("video-js")
+      .forEach(node => node.remove());
     setPlayerState({ ready: false, activeSubtitleIndex: -1 });
   }, [links]);
 
@@ -234,6 +254,15 @@ const VideoJsPlayer = ({
     setSelectedLinkIndex(initialIndex);
 
     if (!playerRef.current) {
+      // React StrictMode (and any remount that reuses this container) runs the
+      // cleanup below *before* Video.js has called `ready`. The old instance
+      // was therefore never recorded in `playerRef`, never disposed, and its
+      // <video-js> node stayed inside this container. The effect then appended
+      // a second player on top of it — two players decoding the same stream,
+      // the top one paused on its poster, so the stage showed a still image
+      // while the hidden one played the audio. Clear any stray node first.
+      mountNode.querySelectorAll("video-js").forEach(node => node.remove());
+
       const videoElement = document.createElement("video-js");
       videoElement.classList.add("vjs-big-play-centered");
       videoElement.style.width = "100%";
@@ -259,8 +288,12 @@ const VideoJsPlayer = ({
         },
       });
 
+      // Record the instance now, not in `ready()`: cleanup can run between
+      // construction and `ready`, and an unrecorded player can never be
+      // disposed. Everything that needs a ready player reads `playerState`.
+      playerRef.current = player;
+
       player.ready(() => {
-        playerRef.current = player;
         onLoaded();
 
         // Resume where the viewer left off (Continue Watching). Clamp to the
@@ -342,23 +375,56 @@ const VideoJsPlayer = ({
           err ? `Playback error: ${err.message || "Unknown"}` : "Playback error"
         );
       });
+
+      // Watch for audio-only playback. Armed from `playing`, not from init:
+      // `loadstart` fires at the beginning of every load, so a timer set there
+      // was cancelled by its own stream before it could ever report.
+      const armStallCheck = () => {
+        if (stallTimerId.current) window.clearTimeout(stallTimerId.current);
+        stallTimerId.current = window.setTimeout(() => {
+          const media = player.el()?.querySelector("video");
+          if (!media) return;
+          // A picture-less, error-free session: audio decoded (readyState ≥ 2)
+          // but the decoder never reported a frame size.
+          if (
+            media.videoWidth === 0 &&
+            media.readyState >= 2 &&
+            !player.paused()
+          ) {
+            setStageIssue("stalled");
+          }
+        }, 4000);
+      };
+      player.on("playing", armStallCheck);
+      player.on("loadstart", () => {
+        setStageIssue(null);
+        if (stallTimerId.current) window.clearTimeout(stallTimerId.current);
+        stallTimerId.current = null;
+      });
     }
     // NOTE: Quality switching is handled entirely by handleQualityChange,
     // NOT by this effect. This prevents double-setting the source.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [links, poster, onLoaded, onError]);
+  }, [links, poster, onLoaded, onError, sourceKey]);
 
   // Cleanup
   useEffect(() => {
+    const mountNode = videoRef.current;
     return () => {
       const player = playerRef.current;
-      if (player && !player.isDisposed()) {
-        player.dispose();
+      if (player) {
         playerRef.current = null;
+        if (!player.isDisposed()) {
+          player.dispose();
+        }
         setPlayerState(prev => ({ ...prev, ready: false }));
       }
+      // A player disposed before `ready` may have left its node in the
+      // container; a remount would then stack a second player over it.
+      mountNode?.querySelectorAll("video-js").forEach(node => node.remove());
       if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
       if (seekIndicatorTimer.current) clearTimeout(seekIndicatorTimer.current);
+      if (stallTimerId.current) clearTimeout(stallTimerId.current);
     };
   }, []);
 
@@ -699,6 +765,32 @@ const VideoJsPlayer = ({
         }}
       />
 
+      {/* The stream is running but no picture ever decoded: say so, and offer
+          the other sources instead of leaving a black stage that sounds fine. */}
+      {stageIssue === "stalled" && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-black/85 px-6 text-center"
+        >
+          <p className="text-sm font-semibold text-white">
+            No picture on this source
+          </p>
+          <p className="max-w-sm text-xs text-white/70">
+            Audio is playing but the video track can&apos;t be decoded here.
+            Pick another source in the deck below.
+          </p>
+          {/* The notice covers the screen, so it must be dismissible: audio
+              alone can still be what someone wants. */}
+          <button
+            type="button"
+            onClick={() => setStageIssue(null)}
+            className="mt-1 inline-flex min-h-11 items-center rounded-md px-3 text-xs font-semibold text-white underline underline-offset-4 transition-colors duration-150 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            Keep listening
+          </button>
+        </div>
+      )}
+
       {/* Seek indicator overlay */}
       <AnimatePresence>
         {seekIndicator && (
@@ -808,12 +900,16 @@ const VideoJsPlayer = ({
           </div>
         </div>
 
-        {/* Controls row */}
-        <div className="flex items-center gap-2">
+        {/* Controls row. At 390px the full set was 381px wide inside a 334px
+            row, so Cast and Fullscreen sat outside the stage's overflow-hidden
+            box and could not be tapped. Volume and Cast are hidden on phones
+            (the OS owns both), the remaining time is dropped, and every icon
+            button gets a 44px target. */}
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Play/Pause */}
           <button
             onClick={togglePlay}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
             aria-label={isPlaying ? "Pause" : "Play"}
           >
             {isPlaying ? (
@@ -830,7 +926,7 @@ const VideoJsPlayer = ({
           {/* Rewind 10s */}
           <button
             onClick={() => seekBy(-10)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white max-[359px]:hidden"
             aria-label="Rewind 10 seconds"
           >
             <svg
@@ -851,7 +947,7 @@ const VideoJsPlayer = ({
           {/* Forward 10s */}
           <button
             onClick={() => seekBy(10)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white max-[359px]:hidden"
             aria-label="Forward 10 seconds"
           >
             <svg
@@ -870,10 +966,10 @@ const VideoJsPlayer = ({
           </button>
 
           {/* Volume */}
-          <div className="group/vol flex items-center gap-1">
+          <div className="group/vol hidden items-center gap-1 sm:flex">
             <button
               onClick={toggleMute}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               aria-label={isMuted ? "Unmute" : "Mute"}
             >
               {isMuted || volume === 0 ? (
@@ -949,11 +1045,13 @@ const VideoJsPlayer = ({
           </div>
 
           {/* Time display */}
-          <div className="ml-1 select-none text-xs font-medium tabular-nums text-white/70">
+          <div className="ml-1 select-none whitespace-nowrap text-[11px] font-medium tabular-nums text-white/70 sm:text-xs">
             <span className="text-white">{formatTime(currentTime)}</span>
             <span className="mx-1 text-white/40">/</span>
             <span>{formatTime(duration)}</span>
-            <span className="ml-2 text-white/60">-{formatTime(remaining)}</span>
+            <span className="ml-2 hidden text-white/60 sm:inline">
+              -{formatTime(remaining)}
+            </span>
           </div>
 
           {/* Spacer */}
@@ -964,7 +1062,7 @@ const VideoJsPlayer = ({
             <div ref={audioRef} className="relative">
               <button
                 onClick={() => setIsAudioOpen(!isAudioOpen)}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-all hover:bg-white/15 ${
+                className={`flex min-h-11 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 ${
                   isAudioOpen
                     ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
                     : "border-white/10 bg-white/5 text-white/90"
@@ -1032,7 +1130,7 @@ const VideoJsPlayer = ({
             <div ref={subtitleRef} className="relative">
               <button
                 onClick={() => setIsSubtitleOpen(!isSubtitleOpen)}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-all hover:bg-white/15 ${
+                className={`flex min-h-11 items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-white/15 ${
                   activeSubtitleIndex >= 0
                     ? "border-blue-400/40 bg-blue-500/20 text-blue-300"
                     : "border-white/10 bg-white/5 text-white/90"
@@ -1124,7 +1222,7 @@ const VideoJsPlayer = ({
             <div ref={qualityRef} className="relative">
               <button
                 onClick={() => setIsQualityOpen(!isQualityOpen)}
-                className="flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-white/90 transition-all hover:bg-white/15"
+                className="flex min-h-11 items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-white/15"
                 aria-label="Select quality"
               >
                 <svg
@@ -1200,7 +1298,7 @@ const VideoJsPlayer = ({
                   }
                 }
               }}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/10 ${
+              className={`hidden h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10 sm:flex ${
                 isCasting ? "text-blue-400" : "text-white/80 hover:text-white"
               }`}
               aria-label={isCasting ? "Stop casting" : "Cast to device"}
@@ -1228,7 +1326,7 @@ const VideoJsPlayer = ({
           {/* Fullscreen */}
           <button
             onClick={toggleFullscreen}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
           >
             {isFullscreen ? (
@@ -1264,8 +1362,9 @@ const VideoJsPlayer = ({
         </div>
       </m.div>
 
-      {/* Keyboard shortcuts hint - shown briefly on first hover */}
-      <div className="pointer-events-none absolute left-3 top-3 z-20 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+      {/* Keyboard shortcuts hint - shown briefly on first hover. Hidden on
+          phones, where there is no keyboard and it wrapped over the poster. */}
+      <div className="pointer-events-none absolute left-3 top-3 z-20 hidden opacity-0 transition-opacity duration-300 group-hover:opacity-100 sm:block">
         <div className="rounded-md bg-black/50 px-2 py-1 text-[10px] text-white/60 backdrop-blur-sm">
           Space: play/pause · ← → seek · ↑ ↓ volume · M: mute · F: fullscreen ·
           C: subtitles

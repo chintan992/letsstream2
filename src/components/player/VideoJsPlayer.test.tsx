@@ -26,6 +26,8 @@ type MockPlayer = {
 
 const mocks = vi.hoisted(() => {
   const instances: unknown[] = [];
+  const pendingReady: Array<() => void> = [];
+  let deferReady = false;
   const videojs = vi.fn((_element: unknown, _options: unknown) => {
     let disposed = false;
     const player = {
@@ -33,7 +35,12 @@ const mocks = vi.hoisted(() => {
       dispose: vi.fn(() => {
         disposed = true;
       }),
-      ready: vi.fn((callback: () => void) => callback()),
+      ready: vi.fn((callback: () => void) => {
+        // Video.js calls `ready` asynchronously in a real browser; StrictMode
+        // runs the effect cleanup inside that window.
+        if (deferReady) pendingReady.push(callback);
+        else callback();
+      }),
       on: vi.fn(),
       one: vi.fn(),
       src: vi.fn(),
@@ -53,7 +60,14 @@ const mocks = vi.hoisted(() => {
     instances.push(player);
     return player;
   });
-  return { instances, videojs };
+  return {
+    instances,
+    pendingReady,
+    videojs,
+    setDeferReady: (value: boolean) => {
+      deferReady = value;
+    },
+  };
 });
 
 vi.mock("video.js", () => ({ default: mocks.videojs }));
@@ -102,6 +116,8 @@ describe("VideoJsPlayer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.instances.length = 0;
+    mocks.pendingReady.length = 0;
+    mocks.setDeferReady(false);
   });
 
   it("starts playback on the first 1080p link", async () => {
@@ -174,5 +190,22 @@ describe("VideoJsPlayer", () => {
       sources: Array<{ src: string }>;
     };
     expect(secondOptions.sources[0].src).toBe("https://a/720.mp4");
+  });
+
+  it("disposes a player whose ready callback never ran", async () => {
+    // The leak: a remount that happens before `ready` used to leave the first
+    // player (and its poster) stacked over the new one, so the stage played
+    // audio under a frozen poster. The instance must be disposable from the
+    // moment it is constructed.
+    mocks.setDeferReady(true);
+    const { unmount } = render(
+      <VideoJsPlayer {...baseProps} links={hdLinks} />
+    );
+    await waitFor(() => expect(mocks.videojs).toHaveBeenCalledTimes(1));
+
+    unmount();
+
+    expect((mocks.instances[0] as MockPlayer).dispose).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll("video-js")).toHaveLength(0);
   });
 });

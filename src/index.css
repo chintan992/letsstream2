@@ -44,6 +44,30 @@
   --tracking-tight: -0.025em;
   --leading-relaxed: 1.625;
   --backdrop-blur-xl: 24px;
+
+  /* Watch stage. The player is one large dark surface; a single neutral ramp
+     carries every line of text and every hairline on it. Deliberately not the
+     `background` token: the stage has to read darker than the page chrome.
+
+     Names matter: a token called `--color-stage` also generates `bg-stage`,
+     and `bg-stage` already means `background-size: 300%` (Tailwind's
+     `backgroundSize: { "300%": ... }`). The raw `bg-stage` rule landed after
+     the scoped `_bg-stage_*` utility in @layer utilities and overrode it, so
+     every stage surface silently fell back to `background-color: transparent`.
+     Numbered names cannot collide with layout utilities. */
+  --color-stage-1: hsl(240 6% 6%);
+  --color-stage-2: hsl(240 5% 9%);
+  --color-stage-hairline: hsl(240 4% 20%);
+  --color-stage-dim: hsl(240 4% 70%);
+  --color-stage-muted: hsl(240 4% 60%);
+
+  /* Type scale for the watch page: 3 steps + one display. */
+  --text-stage-display: 1.25rem;
+  --text-stage-display--line-height: 1.3;
+  --text-stage-body: 0.875rem;
+  --text-stage-body--line-height: 1.55;
+  --text-stage-caption: 0.75rem;
+  --text-stage-caption--line-height: 1.4;
 }
 
 .animate-fade-in {
@@ -147,13 +171,24 @@
 }
 
 @layer utilities {
-  /* Performance Optimizations Applied:
-   * - Specific property transitions instead of 'transition: all'
-   * - CSS containment on isolated components
-   * - Dynamic will-change management via JavaScript for frequently animated elements
-   * - Optimized backdrop-filter blur values (12-20px range)
-   * - Fallbacks for browsers without backdrop-filter support
-   */
+  /* A page shell for dense media screens.
+   *
+   * Tailwind's `container` (and the old `mx-auto px-4`) only adds padding once a
+   * breakpoint matches, so a phone at 390px ran edge-to-edge with no gutter and
+   * a 1024px window had a 24px gutter but no max width. This clamps the content
+   * to a fixed measure and applies a gutter at every size. */
+  .page-shell {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 768px) {
+    .page-shell {
+      padding-inline: 1.5rem;
+    }
+  }
+
   .glass {
     backdrop-filter: blur(16px);
     background-color: hsl(var(--foreground) / 0.05);

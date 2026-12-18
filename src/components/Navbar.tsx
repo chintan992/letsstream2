@@ -21,6 +21,9 @@ const Navbar = () => {
   const isMobile = useIsMobile();
 
   useEffect(() => {
+    // The install card is a fixed bottom-right overlay. Leave it out of dev so
+    // it cannot cover the page while designing or auditing it.
+    if (import.meta.env.DEV) return;
     // Show install prompt after a delay, but only if not shown recently in this session
     const hasSeenPrompt = sessionStorage.getItem("pwaPromptShown");
     if (!hasSeenPrompt) {
@@ -128,12 +131,16 @@ const Navbar = () => {
               <>
                 {user ? (
                   <>
-                    {showInstallPrompt && <PWAInstallPrompt />}
+                    {showInstallPrompt && !import.meta.env.DEV && (
+                      <PWAInstallPrompt />
+                    )}
                     <UserMenu />
                   </>
                 ) : (
                   <>
-                    {showInstallPrompt && <PWAInstallPrompt />}
+                    {showInstallPrompt && !import.meta.env.DEV && (
+                      <PWAInstallPrompt />
+                    )}
                     <AuthButtons />
                   </>
                 )}

@@ -32,6 +32,30 @@
   }
 }
 
+/* Watch stage: the only looping element on the player page. A single accent
+   hairline travels while the stream resolves, then disappears with the state.
+   It communicates "working", so it is allowed to loop — but not for users who
+   asked for reduced motion, where it renders as a static half-opacity rule. */
+@keyframes watch-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.watch-progress {
+  animation: watch-progress 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watch-progress {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
 /* Basic Animations */
 @keyframes fade-in-simple {
   from {

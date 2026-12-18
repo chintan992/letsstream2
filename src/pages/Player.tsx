@@ -1,27 +1,23 @@
-import { useParams, useSearchParams } from "react-router-dom";
-import { ChevronUp } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { MovieDetails, TVDetails } from "@/utils/types";
-import { m } from "motion/react";
-import { useState } from "react";
 import { useScrollRestoration } from "@/hooks";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { getImageUrl } from "@/utils/services/tmdb";
 import { backdropSizes } from "@/utils/api";
-import { Button } from "@/components/ui/button";
 import SEO from "@/components/SEO";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/components/ui/drawer";
 import Navbar from "@/components/Navbar";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
-import VideoSourceSelector from "@/components/player/VideoSourceSelector";
-import EpisodeNavigation from "@/components/player/EpisodeNavigation";
-import EpisodeSidebar from "@/components/player/EpisodeSidebar";
+import EpisodeStrip from "@/components/player/EpisodeSidebar";
+import EpisodeFilmstrip from "@/components/player/EpisodeFilmstrip";
 import MediaActions from "@/components/player/MediaActions";
+import PlaybackDeck from "@/components/player/PlaybackDeck";
 import { useMediaPlayer } from "@/hooks/use-media-player";
 
 import {
@@ -32,8 +28,25 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { useIsMobile } from "@/hooks/use-mobile";
 import NotFound from "@/pages/NotFound";
+
+/**
+ * The watch page is a screening room, not a CMS page: a slate (title), the
+ * screen, and one hairline deck holding transport, the source input and the
+ * way into the full episode list. Under it the season unspools as a reel of
+ * stills.
+ *
+ * The 772px sidebar is gone. It pushed the source list ~1050px down the page,
+ * clipped long episode titles at its edge and left the left column empty; the
+ * deck keeps every control next to the player it changes, at the same 44px
+ * floor on phones and desktops.
+ *
+ * Deliberately gone: the page-level fade, the nav slide-in, the metadata-bar
+ * slide, the player zoom-in and the staggered chips. Moving to the player
+ * *is* the motion; only the reel nudges its playing frame into view.
+ */
+
+const pad = (value: string | number) => String(value).padStart(2, "0");
 
 const Player = () => {
   const { id, season, episode, type } = useParams<{
@@ -42,6 +55,7 @@ const Player = () => {
     episode?: string;
     type: string;
   }>();
+  const navigate = useNavigate();
 
   // Derive storage key based on media type and id
   const scrollStorageKey =
@@ -50,8 +64,8 @@ const Player = () => {
       : `scroll-player-movie-${id}`;
 
   useScrollRestoration({ storageKey: scrollStorageKey, enabled: true });
-  const [isEpisodeSidebarOpen, setIsEpisodeSidebarOpen] = useState(false);
-  const isMobile = useIsMobile();
+  const [isEpisodeListOpen, setIsEpisodeListOpen] = useState(false);
+  const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
   // Continue Watching links here with `?t=<seconds>`; clamp to something
   // sane so a hand-edited URL cannot seek into nonsense.
@@ -73,7 +87,6 @@ const Player = () => {
     isFavorite,
     isInMyWatchlist,
     hasNextSeason,
-    nextSeasonNumber,
     nextSeasonHasEpisodes,
     handleSourceChange,
     goToDetails,
@@ -85,12 +98,12 @@ const Player = () => {
     handlePlayerError,
     goBack,
     handleProgress,
-    // StreamFlix API source state
     isApiSource,
     streamLinks,
     apiLoading,
     apiError,
     videoSources,
+    isSourcesLoading,
   } = useMediaPlayer(id, season, episode, type);
 
   const posterUrl = mediaDetails
@@ -99,6 +112,9 @@ const Player = () => {
     : undefined;
 
   const isTv = mediaType === "tv";
+  const hasEpisodes = isTv && episodes.length > 0;
+  const currentEpisode = episodes[currentEpisodeIndex];
+
   const episodeSidebarProps = {
     episodes,
     currentEpisodeIndex,
@@ -107,7 +123,8 @@ const Player = () => {
     seasons: (mediaDetails as TVDetails)?.seasons || [],
   };
 
-  // Keyboard shortcuts: left/right arrows change episode, B back, F favorite, W watchlist
+  // Restrict the single-letter shortcuts so they cannot fire from inside a
+  // dialog or while the Drawer is open.
   useKeyboardShortcuts([
     ...(isTv
       ? [
@@ -119,6 +136,34 @@ const Player = () => {
     { key: "f", handler: toggleFavorite },
     { key: "w", handler: toggleWatchlist },
   ]);
+
+  // The slate: what you are watching, when it is from, how long it runs. The
+  // episode name lives in the deck, so it is not printed twice in a row.
+  const subtitle = useMemo(() => {
+    if (!isTv || !season || !episode) return undefined;
+    return `S${pad(season)} E${pad(episode)}`;
+  }, [isTv, season, episode]);
+
+  const runtime = useMemo(() => {
+    const minutes = isTv
+      ? (currentEpisode &&
+          (mediaDetails as TVDetails)?.episode_run_time?.[0]) ||
+        (mediaDetails as TVDetails)?.episode_run_time?.[0]
+      : (mediaDetails as MovieDetails)?.runtime;
+    if (!minutes || !Number.isFinite(minutes)) return undefined;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return hours > 0 ? `${hours}h ${pad(rest)}m` : `${rest}m`;
+  }, [isTv, currentEpisode, mediaDetails]);
+
+  const canGoBack = currentEpisodeIndex > 0;
+  const canGoForward =
+    currentEpisodeIndex < episodes.length - 1 ||
+    (hasNextSeason && nextSeasonHasEpisodes);
+
+  const goToEpisodeNumber = (episodeNumber: number) => {
+    navigate(`/watch/tv/${id}/${season ?? 1}/${episodeNumber}`);
+  };
 
   // /watch/:type/:id would otherwise match any type, so a stale /watch/live/:id
   // link rendered a movie player against a live id. Only movie and tv exist.
@@ -142,18 +187,19 @@ const Player = () => {
       streamLinks={streamLinks}
       apiLoading={apiLoading}
       apiError={apiError}
+      sourcesPending={isSourcesLoading}
       startTime={resumeAt}
       onProgress={handleProgress}
+      sources={videoSources}
+      onSelectSource={handleSourceChange}
+      activeSourceKey={selectedSource}
+      onOpenSources={() => setIsSourcePickerOpen(true)}
+      detailsHref={`/${mediaType}/${id}`}
     />
   );
 
   return (
-    <m.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="relative min-h-screen bg-background"
-    >
+    <div className="relative min-h-screen bg-background">
       <SEO
         title={title ? `Watch ${title}` : "Video Player"}
         description={
@@ -172,172 +218,137 @@ const Player = () => {
           inset-0 layer it washed out the breadcrumb and every heading below it. */}
       <div className="from-background/95 pointer-events-none fixed inset-x-0 top-0 h-28 bg-gradient-to-b to-transparent" />
 
-      {/* Z-INDEX HIERARCHY:
-         - Navbar & Sheet overlays: z-50 (highest - always visible)
-         - Episode thumbnail overlays: z-20 (internal UI elements)
-         - Episode number badges: z-10 (base UI elements)
-         - Video player & other components: natural flow (no explicit z-index)
-       */}
-      <m.nav
-        initial={{ y: -100 }}
-        animate={{ y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="sticky top-0 z-50"
-      >
+      <div className="sticky top-0 z-50">
         <Navbar />
-      </m.nav>
+      </div>
 
-      <main className="container mx-auto px-4 pb-4 pt-24 md:px-6 md:pb-6">
-        <Breadcrumb className="mb-4">
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink to="/">Home</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink to={mediaType === "movie" ? "/movie" : "/tv"}>
-                {mediaType === "movie" ? "Movies" : "TV Shows"}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink to={`/${mediaType}/${id}`}>
-                {mediaType === "movie"
-                  ? (mediaDetails as MovieDetails)?.title || "Details"
-                  : (mediaDetails as TVDetails)?.name || "Details"}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>
-                {mediaType === "tv" && season && episode
-                  ? `S${season}:E${episode}`
-                  : "Watch"}
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <MediaActions
-          isFavorite={isFavorite}
-          isInWatchlist={isInMyWatchlist}
-          onToggleFavorite={toggleFavorite}
-          onToggleWatchlist={toggleWatchlist}
-          onBack={goBack}
-          onViewDetails={goToDetails}
-          title={
-            mediaType === "movie"
-              ? (mediaDetails as MovieDetails)?.title
-              : (mediaDetails as TVDetails)?.name
-          }
-          subtitle={
-            mediaType === "tv" && season && episode
-              ? `Season ${season} • Episode ${episode}`
-              : undefined
-          }
-          year={
-            mediaType === "movie"
-              ? (mediaDetails as MovieDetails)?.release_date?.substring(0, 4)
-              : (mediaDetails as TVDetails)?.first_air_date?.substring(0, 4)
-          }
-          rating={mediaDetails?.vote_average}
-          isLoading={isLoading}
-        />
-
-        {/* Desktop Layout: Video Player and Episode Sidebar side-by-side.
-            Parent stretches children; player sets height via aspect-video,
-            sidebar matches it and scrolls internally. */}
-        {!isMobile && mediaType === "tv" && episodes.length > 0 ? (
-          <div className="flex flex-row items-stretch gap-4 xl:gap-6">
-            <div className="z-10 min-w-0 flex-1">{playerElement}</div>
-            <div className="max-h-[80vh] w-[280px] flex-shrink-0 self-stretch md:w-80 lg:w-96 xl:w-[420px]">
-              <EpisodeSidebar {...episodeSidebarProps} />
-            </div>
-          </div>
-        ) : (
-          <>
-            {/* Video Player Section for Mobile or Non-TV content */}
-            <div className="z-10 min-w-0 flex-1">{playerElement}</div>
-
-            {/* Episode Drawer for Mobile/Tablet */}
-            {isMobile && mediaType === "tv" && episodes.length > 0 && (
-              <Drawer
-                open={isEpisodeSidebarOpen}
-                onOpenChange={setIsEpisodeSidebarOpen}
-              >
-                <DrawerTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="mt-4 flex w-full items-center justify-between rounded-lg border border-white/10 bg-black/95 p-4 backdrop-blur-sm transition-all duration-300 hover:bg-white/5"
+      <Drawer open={isEpisodeListOpen} onOpenChange={setIsEpisodeListOpen}>
+        <main className="page-shell pb-10 pt-24 md:pb-14">
+          <div className="mx-auto w-full max-w-[1120px] pt-2">
+            {/* `min-h-11` is what actually guarantees a 44px target. */}
+            <Breadcrumb className="-mb-1">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
+                    to="/"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-white">Episodes</span>
-                      <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-white/60">
-                        {episodes.length}
-                      </span>
-                    </div>
-                    <ChevronUp className="h-4 w-4 text-white/60" />
-                  </Button>
-                </DrawerTrigger>
-                <DrawerContent className="max-h-[85vh]">
-                  <DrawerHeader className="sr-only">
-                    <DrawerTitle>Episodes</DrawerTitle>
-                  </DrawerHeader>
-                  <div className="h-[75vh]">
-                    <EpisodeSidebar
-                      {...episodeSidebarProps}
-                      onNavigate={() => setIsEpisodeSidebarOpen(false)}
-                    />
-                  </div>
-                </DrawerContent>
-              </Drawer>
-            )}
-          </>
-        )}
+                    Home
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
+                    to={mediaType === "movie" ? "/movie" : "/tv"}
+                  >
+                    {mediaType === "movie" ? "Movies" : "TV Shows"}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink
+                    className="inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-white/60"
+                    to={`/${mediaType}/${id}`}
+                  >
+                    {mediaType === "movie"
+                      ? (mediaDetails as MovieDetails)?.title || "Details"
+                      : (mediaDetails as TVDetails)?.name || "Details"}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>
+                    {mediaType === "tv" && season && episode
+                      ? `S${season}:E${episode}`
+                      : "Watch"}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
 
-        {/* Episode navigation moved below the player and sidebar */}
-        {mediaType === "tv" && episodes.length > 0 && (
-          <div className="mt-6">
-            <EpisodeNavigation
-              episodes={episodes}
-              currentEpisodeIndex={currentEpisodeIndex}
-              onPreviousEpisode={goToPreviousEpisode}
-              onNextEpisode={goToNextEpisode}
-              isLastEpisodeOfSeason={currentEpisodeIndex >= episodes.length - 1}
-              hasNextSeason={hasNextSeason}
-              nextSeasonNumber={nextSeasonNumber}
-              nextSeasonHasEpisodes={nextSeasonHasEpisodes}
+            <MediaActions
+              isFavorite={isFavorite}
+              isInWatchlist={isInMyWatchlist}
+              onToggleFavorite={toggleFavorite}
+              onToggleWatchlist={toggleWatchlist}
+              onBack={goBack}
+              onViewDetails={goToDetails}
+              title={
+                mediaType === "movie"
+                  ? (mediaDetails as MovieDetails)?.title
+                  : (mediaDetails as TVDetails)?.name
+              }
+              subtitle={subtitle}
+              runtime={runtime}
+              year={
+                mediaType === "movie"
+                  ? (mediaDetails as MovieDetails)?.release_date?.substring(
+                      0,
+                      4
+                    )
+                  : (mediaDetails as TVDetails)?.first_air_date?.substring(0, 4)
+              }
+              rating={mediaDetails?.vote_average}
+              isLoading={isLoading}
+            />
+
+            {playerElement}
+
+            <PlaybackDeck
+              nowPlayingLabel={
+                isTv && season && episode
+                  ? `S${pad(season)} E${pad(episode)}`
+                  : "Feature"
+              }
+              nowPlayingValue={
+                isTv
+                  ? (currentEpisode?.name ?? "Current episode")
+                  : (runtime ?? "Streaming")
+              }
+              onPreviousEpisode={isTv ? goToPreviousEpisode : undefined}
+              onNextEpisode={isTv ? goToNextEpisode : undefined}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              episodeCount={hasEpisodes ? episodes.length : undefined}
+              onOpenEpisodes={
+                hasEpisodes ? () => setIsEpisodeListOpen(true) : undefined
+              }
+              sources={videoSources}
+              selectedSource={selectedSource}
+              onSourceChange={handleSourceChange}
+              sourcePickerOpen={isSourcePickerOpen}
+              onSourcePickerOpenChange={setIsSourcePickerOpen}
+            />
+
+            {hasEpisodes && (
+              <EpisodeFilmstrip
+                episodes={episodes}
+                currentEpisodeIndex={currentEpisodeIndex}
+                showId={id ? parseInt(id, 10) : 0}
+                season={season ? parseInt(season, 10) : 1}
+                onSelectEpisode={goToEpisodeNumber}
+              />
+            )}
+          </div>
+        </main>
+
+        <DrawerContent className="flex max-h-[85dvh] flex-col">
+          <DrawerHeader className="sr-only">
+            <DrawerTitle>Episodes</DrawerTitle>
+          </DrawerHeader>
+          <div className="flex min-h-0 flex-1 flex-col pb-[env(safe-area-inset-bottom)]">
+            <EpisodeStrip
+              {...episodeSidebarProps}
+              layout="rail"
+              frame={false}
+              withHeading={false}
+              onNavigate={() => setIsEpisodeListOpen(false)}
             />
           </div>
-        )}
-
-        {/* Existing components below video player. With no sources configured the
-            heading promised a choice that did not exist, so it is not rendered. */}
-        {videoSources.length > 0 && (
-          <m.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-6 space-y-6"
-            id="video-sources"
-          >
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-lg font-medium text-white">
-                  Video Sources
-                </h3>
-                <p className="text-sm text-white/60">
-                  Select your preferred streaming source
-                </p>
-              </div>
-              <VideoSourceSelector
-                videoSources={videoSources}
-                selectedSource={selectedSource}
-                onSourceChange={handleSourceChange}
-              />
-            </div>
-          </m.div>
-        )}
-      </main>
-    </m.div>
+        </DrawerContent>
+      </Drawer>
+    </div>
   );
 };
 

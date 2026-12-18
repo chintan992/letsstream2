@@ -290,5 +290,8 @@ export const useMediaPlayer = (
     apiLoading,
     apiError,
     videoSources,
+    // Kept separate from `isLoading`: the stage has to tell "still resolving"
+    // apart from "resolved to nothing" to avoid flashing its failure panel.
+    isSourcesLoading,
   };
 };

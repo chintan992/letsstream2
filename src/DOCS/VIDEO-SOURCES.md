@@ -106,7 +106,7 @@ The legacy bundled file used a `videoSources` top-level key; the current loader 
 
 `useSourceSelection()` resolves the selected source in this order:
 
-1. **Manual override** — the user clicked a source in `VideoSourceSelector` during this page visit.
+1. **Manual override** — the user picked a source in the playback deck's source menu (`SourcePicker`) during this page visit.
 2. **Saved preference** — `userPreferences.preferred_source` from Firestore.
 3. **First source** — the first entry returned by the API (after filtering).
 
@@ -204,7 +204,7 @@ If neither `servers` nor `links` is present, the hook reports "Unrecognized API 
 | Selection, preference fallback, URL building | `src/hooks/player/use-source-selection.ts` |
 | API fetch + response-format detection | `src/hooks/use-streamflix-api.ts` |
 | Player page orchestration | `src/hooks/use-media-player.tsx`, `src/pages/Player.tsx` |
-| Source picker UI | `src/components/player/VideoSourceSelector.tsx` |
+| Source picker UI | `src/components/player/SourcePicker.tsx` (in the playback deck) |
 | iframe player + failure overlay | `src/components/player/VideoPlayer.tsx` |
 | Video.js player (API sources) | `src/components/player/VideoJsPlayer.tsx` |
 | Preference persistence | `src/contexts/user-preferences.tsx` → Firestore `userPreferences/{uid}` |
@@ -298,3 +298,4 @@ git show 7835e10^:src/utils/video-sources.json
 
 - `src/DOCS/CUSTOM-API.md` — the TMDB Embed API response shape (`source.files`). Note: the current parser accepts only `links` or `servers`; an API returning `source.files` needs an adapter or parser extension before it can be used as an `isApiSource` source.
 - `src/DOCS/VIDEOPLAYER.md` — exploratory Vidstack notes. The current API-source player is Video.js (`VideoJsPlayer.tsx`), not Vidstack.
+

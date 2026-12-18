@@ -61,7 +61,7 @@ const ScrollBar = React.forwardRef<
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         className={cn(
-          "relative flex-1 rounded-full transition-all duration-300 ease-in-out",
+          "relative flex-1 rounded-full transition-[width] duration-300 ease-in-out",
           variant === "default" && "custom-scrollbar-thumb-default",
           variant === "accent" && "custom-scrollbar-thumb-accent",
           variant === "custom" && thumbClassName
